@@ -1,3 +1,12 @@
+# Healthcheck timing for this file's services. start_interval polls every 5 s
+# during start_period, so a fresh container reports healthy within seconds.
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s
+  start_interval: 5s
+
 services:
   grampsweb: &grampsweb
     image: ghcr.io/gramps-project/grampsweb:26.11.3
@@ -21,12 +30,17 @@ services:
       - ${BASE_DOCKER_VOLUME_PATH}/gramps/app/media:/app/media # persist media files
       - ${BASE_DOCKER_VOLUME_PATH}/gramps/db:/root/.gramps/grampsdb # persist Gramps database
       - ${BASE_DOCKER_VOLUME_PATH}/gramps/tmp:/tmp
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:5000/ready"]
+      start_period: 120s
     labels:
       - traefik.enable=true
       - traefik.http.routers.gramps.rule=Host(`gramps.intimidator.ts.rooday.com`)
       - traefik.http.services.gramps.loadbalancer.server.port=5000
       - traefik.http.routers.gramps.entrypoints=websecure
       - traefik.http.routers.gramps.tls.certresolver=cloudflare
+      - autoheal=true
 
   grampsweb_celery:
     <<: *grampsweb # YAML merge key copying the entire grampsweb service config
@@ -36,6 +50,10 @@ services:
     depends_on:
       - grampsweb_redis
     command: celery -A gramps_webapi.celery worker --loglevel=INFO --concurrency=2
+    # Not the copied web check. `celery inspect ping` needs the app's secret,
+    # which only the entrypoint sets, and the worker exits if it dies anyway.
+    healthcheck:
+      disable: true
     labels:
       - traefik.enable=false
 
@@ -45,5 +63,9 @@ services:
     networks:
       - private
     restart: unless-stopped
+    # No autoheal: databases are not restarted automatically.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "redis-cli", "ping"]
     labels:
       - traefik.enable=false

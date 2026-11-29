@@ -26,7 +26,9 @@ Daily at 05:00 local time (up to 30 minutes of jitter):
 5. Waits 15 s, then fails the run if any container with an `always` or
    `unless-stopped` restart policy is not running (one-shot jobs with
    `restart: "no"` are skipped), so a service that dies right after starting
-   alerts instead of reporting a good deploy.
+   alerts instead of reporting a good deploy. It then waits (up to 10 min,
+   `HEALTH_TIMEOUT`) while any healthcheck is still `starting`, and fails the
+   run if any container is `unhealthy`, or still `starting` at the deadline.
 6. Prunes images no container uses (running or stopped), unused networks and
    build cache. Containers are never removed, so one that died keeps its logs
    for debugging. Volumes are kept. Old versions are not kept locally; a
@@ -68,8 +70,8 @@ sudo bash ./intimidator/systemd/install.sh
 not rely on it.
 
 It copies `update-containers.sh` to `/usr/local/lib/intimidator-updater/`,
-installs both units to `/etc/systemd/system/`, runs `systemctl daemon-reload`,
-and enables + starts `intimidator-update.timer`. Running it again is a no-op
+installs the units to `/etc/systemd/system/`, runs `systemctl daemon-reload`,
+and enables + starts `intimidator-update.timer` and `intimidator-health.timer`. Running it again is a no-op
 when nothing changed.
 
 ## Check for a newer installed version
@@ -121,6 +123,26 @@ EOF
 Without that file the hook logs a line and sends nothing. To send a test email
 built from the last run's log: `sudo systemctl start intimidator-update-notify.service`.
 
+## Health report
+
+`intimidator-health.timer` runs `health-report.sh` every 5 minutes. It pushes to a
+Kuma push monitor: DOWN, naming them, when a running container is unhealthy or
+a container with an `always`/`unless-stopped` policy is not running; UP
+otherwise. The message also lists what autoheal restarted since the last run.
+While `intimidator-update.service` is running it pushes UP without checking, since
+the deploy recreates containers on purpose.
+
+Create a push monitor named `intimidator health` (heartbeat interval 600 s, so one
+missed run is tolerated) and add its URL to `/etc/default/compose-updater`:
+
+```bash
+KUMA_HEALTH_PUSH_URL="https://status.rooday.com/api/push/<health token>"
+```
+
+Without it the timer logs a line and pushes nothing. Run one report now:
+`sudo systemctl start intimidator-health.service`, then
+`journalctl -u intimidator-health -n 5`.
+
 ## Rollback
 
 Revert the offending commit on `main`, then:
@@ -148,3 +170,6 @@ sudo bash ./intimidator/systemd/install.sh --uninstall
 | `intimidator/systemd/intimidator-update.timer` | `/etc/systemd/system/intimidator-update.timer` |
 | `intimidator/systemd/notify-failure.sh` | `/usr/local/lib/intimidator-updater/notify-failure.sh` |
 | `intimidator/systemd/intimidator-update-notify.service` | `/etc/systemd/system/intimidator-update-notify.service` |
+| `intimidator/systemd/health-report.sh` | `/usr/local/lib/intimidator-updater/health-report.sh` |
+| `intimidator/systemd/intimidator-health.service` | `/etc/systemd/system/intimidator-health.service` |
+| `intimidator/systemd/intimidator-health.timer` | `/etc/systemd/system/intimidator-health.timer` |

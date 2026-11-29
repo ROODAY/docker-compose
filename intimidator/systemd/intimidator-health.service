@@ -1,0 +1,12 @@
+[Unit]
+Description=Intimidator container health report to Uptime Kuma
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+StateDirectory=intimidator-health
+ExecStart=/usr/local/lib/intimidator-updater/health-report.sh intimidator-update.service
+TimeoutStartSec=2min

@@ -1,4 +1,13 @@
 # for port mapping, left side is host, right side is container
+# Healthcheck timing for this file's services. start_interval polls every 5 s
+# during start_period, so a fresh container reports healthy within seconds.
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s
+  start_interval: 5s
+
 services:
   plex:
     image: lscr.io/linuxserver/plex:1.43.5.11079-b3b13e506-ls334
@@ -20,12 +29,17 @@ services:
     devices:
       - /dev/dri:/dev/dri
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:32400/identity"]
+      start_period: 120s
     labels:
       - traefik.enable=true
       - traefik.http.routers.plex.rule=Host(`plex.intimidator.rooday.com`)
       - traefik.http.services.plex.loadbalancer.server.port=32400
       - traefik.http.routers.plex.entrypoints=websecure
       - traefik.http.routers.plex.tls.certresolver=cloudflare
+      - autoheal=true
   tautulli:
     image: lscr.io/linuxserver/tautulli:v2.19.1-ls253
     container_name: tautulli
@@ -38,12 +52,16 @@ services:
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/tautulli:/config
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8181/status"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.tautulli.rule=Host(`tautulli.intimidator.rooday.com`)
       - traefik.http.services.tautulli.loadbalancer.server.port=8181
       - traefik.http.routers.tautulli.entrypoints=websecure
       - traefik.http.routers.tautulli.tls.certresolver=cloudflare
+      - autoheal=true
   synclounge:
     image: ghcr.io/chrisae9/synclounge:6.4.29
     container_name: synclounge
@@ -63,6 +81,7 @@ services:
       - traefik.http.services.synclounge.loadbalancer.server.port=8088
       - traefik.http.routers.synclounge.entrypoints=websecure
       - traefik.http.routers.synclounge.tls.certresolver=cloudflare
+      - autoheal=true
   requestrr:
     image: thomst08/requestrr:v2.1.11
     container_name: requestrr
@@ -76,6 +95,10 @@ services:
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/requestrr:/root/config
     restart: unless-stopped
+    # The image has neither curl nor wget, so bash checks the port accepts.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/4545"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.requestrr.rule=Host(`requestrr.intimidator.rooday.com`)
@@ -83,6 +106,7 @@ services:
       - traefik.http.routers.requestrr.entrypoints=websecure
       - traefik.http.routers.requestrr.tls.certresolver=cloudflare
       - traefik.docker.network=public
+      - autoheal=true
   librespeed:
     image: lscr.io/linuxserver/librespeed:v6.3.1-ls304
     container_name: librespeed
@@ -96,12 +120,16 @@ services:
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/librespeed:/config
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.librespeed.rule=Host(`librespeed.intimidator.rooday.com`)
       - traefik.http.services.librespeed.loadbalancer.server.port=80
       - traefik.http.routers.librespeed.entrypoints=websecure
       - traefik.http.routers.librespeed.tls.certresolver=cloudflare
+      - autoheal=true
   troddit:
     image: bsyed/troddit@sha256:696350e536fabf1f28ac5baeffee4ca8c33fae9b91907a4ceb51552e51c27fea
     container_name: troddit
@@ -115,12 +143,16 @@ services:
       - NEXTAUTH_URL=${TRODDIT_NEXTAUTH_URL}
       - SIGNING_PRIVATE_KEY=${TRODDIT_SIGNING_PRIVATE_KEY}
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:3000/"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.troddit.rule=Host(`troddit.rooday.com`)
       - traefik.http.services.troddit.loadbalancer.server.port=3000
       - traefik.http.routers.troddit.entrypoints=websecure
       - traefik.http.routers.troddit.tls.certresolver=cloudflare
+      - autoheal=true
   tandoor_db:
     restart: unless-stopped
     container_name: tandoor_db
@@ -131,6 +163,10 @@ services:
       - ${BASE_DOCKER_VOLUME_PATH}/tandoor/postgres:/var/lib/postgresql/data
     env_file:
       - tandoor.env
+    # No autoheal: databases are not restarted automatically.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "pg_isready -q"]
   tandoor:
     restart: unless-stopped
     image: vabene1111/recipes:2.7.8
@@ -142,12 +178,19 @@ services:
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/tandoor/staticfiles:/opt/recipes/staticfiles
       - ${BASE_DOCKER_VOLUME_PATH}/tandoor/mediafiles:/opt/recipes/mediafiles
+    # Django answers 400 to an unknown Host, so send the first ALLOWED_HOSTS
+    # entry. Runs migrations on start.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "wget -qO /dev/null --header \"Host: $${ALLOWED_HOSTS%%,*}\" http://localhost/"]
+      start_period: 300s
     labels:
       - traefik.enable=true
       - traefik.http.routers.tandoor.rule=Host(`tandoor.rooday.com`)
       - traefik.http.services.tandoor.loadbalancer.server.port=80
       - traefik.http.routers.tandoor.entrypoints=websecure
       - traefik.http.routers.tandoor.tls.certresolver=cloudflare
+      - autoheal=true
     depends_on:
       - tandoor_db
   ghost:
@@ -174,12 +217,19 @@ services:
       url: https://blog.rooday.com
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/ghost:/var/lib/ghost/content
+    # Without X-Forwarded-Proto, ghost redirects to the public https URL.
+    # Runs migrations on start.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "--header", "X-Forwarded-Proto: https", "http://localhost:2368/ghost/api/admin/site/"]
+      start_period: 180s
     labels:
       - traefik.enable=true
       - traefik.http.routers.ghost.rule=Host(`blog.rooday.com`)
       - traefik.http.services.ghost.loadbalancer.server.port=2368
       - traefik.http.routers.ghost.entrypoints=websecure
       - traefik.http.routers.ghost.tls.certresolver=cloudflare
+      - autoheal=true
   ghostdb:
     # MySQL 8.4 LTS (8.0 is EOL). The next supported hop is 9.7 LTS, not 26.x.
     image: mysql:8.4.13-oraclelinux9
@@ -191,6 +241,12 @@ services:
       MYSQL_ROOT_PASSWORD: ${GHOST_DB_PASSWORD}
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/ghostdb:/var/lib/mysql
+    # mysqladmin ping succeeds whenever the server answers, even without
+    # credentials. No autoheal: databases are not restarted automatically.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      start_period: 120s
   calibre-web:
     # was v5.7.2-ls1 (a December 2020 build)
     image: lscr.io/linuxserver/calibre-web:0.6.27-ls412
@@ -209,12 +265,18 @@ services:
     ports:
       - 8083:8083
     restart: unless-stopped
+    # The universal-calibre mod installs on every start, before the app listens.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8083/"]
+      start_period: 300s
     labels:
       - traefik.enable=true
       - traefik.http.routers.calibre-web.rule=Host(`calibre.intimidator.rooday.com`)
       - traefik.http.services.calibre-web.loadbalancer.server.port=8083
       - traefik.http.routers.calibre-web.entrypoints=websecure
       - traefik.http.routers.calibre-web.tls.certresolver=cloudflare
+      - autoheal=true
   plexautolanguages:
     image: ghcr.io/journeydocker/plex-auto-languages:1.6.1
     container_name: PlexAutoLanguages
@@ -229,3 +291,4 @@ services:
     restart: unless-stopped
     labels:
       - traefik.enable=false
+      - autoheal=true

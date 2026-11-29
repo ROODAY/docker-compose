@@ -1,0 +1,11 @@
+[Unit]
+Description=proxy-east container health report every 5 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=proxy-east-health.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=Engager container health report to Uptime Kuma
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+StateDirectory=engager-health
+ExecStart=/usr/local/lib/engager-updater/health-report.sh engager-update.service
+TimeoutStartSec=2min

@@ -38,6 +38,7 @@ services:
       - traefik.http.services.immich.loadbalancer.server.port=2283
       - traefik.http.routers.immich.entrypoints=websecure
       - traefik.http.routers.immich.tls.certresolver=cloudflare
+      - autoheal=true
 
   immich-machine-learning:
     container_name: immich_machine_learning
@@ -59,6 +60,7 @@ services:
       disable: false
     labels:
       - traefik.enable=false
+      - autoheal=true
 
   redis:
     container_name: immich_redis
@@ -71,6 +73,7 @@ services:
     healthcheck:
       test: redis-cli ping || exit 1
     restart: unless-stopped
+    # Image healthcheck. No autoheal: databases are not restarted automatically.
     labels:
       - traefik.enable=false
 
@@ -93,5 +96,6 @@ services:
       - ${DB_DATA_LOCATION}:/var/lib/postgresql/data
     shm_size: 128mb
     restart: unless-stopped
+    # Image healthcheck. No autoheal: databases are not restarted automatically.
     labels:
       - traefik.enable=false

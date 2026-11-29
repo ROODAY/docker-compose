@@ -3,6 +3,26 @@
 My docker compose files, organized by server. `plex-edge/` is the Plex
 routing shared by the `proxy-*` droplets (latency DNS + relays; see its README).
 
+## Health
+
+Every long-running container has a healthcheck, either from its image or in
+compose. The exceptions are a few that have nothing to probe, such as kometa;
+a comment in the compose file says so. Three things act on the result:
+
+- **autoheal** (one per host, in `network-infra.yaml` or the proxy's compose
+  file) restarts a container labelled `autoheal=true` once it turns
+  unhealthy. Docker itself only restarts containers that exit. It reaches
+  Docker through `socket-proxy`, which allows only listing and restarting
+  containers. Databases are not labelled. Neither are tailscale and gluetun,
+  which reconnect on their own. Instead, the containers sharing their network
+  namespace (traefik-ts, uptime-kuma, qbittorrent) check that they are still
+  in the live namespace. If not, autoheal restarts them back into it.
+- **The deploy** fails if a container is still unhealthy after `up`, so a bad
+  update alerts. See step 5 in `<host>/systemd/README.md`.
+- **`<host>-health.timer`** pushes UP or DOWN, with the names of the bad
+  containers, to a Kuma push monitor every 5 minutes. This covers containers
+  that Kuma's URL monitors cannot reach: databases, VPN, GPU services.
+
 ## Updates
 
 Git is the source of truth. Each host runs a daily systemd timer that
