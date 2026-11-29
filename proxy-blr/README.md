@@ -1,5 +1,12 @@
 # proxy-blr
 
+> **Retired 2026-11-29.** The droplet, the Route 53 latency record and health check,
+> the Cloudflare A records and the Uptime Kuma monitors are all deleted. This
+> folder is kept so the proxy can be brought back: follow `../plex-edge/SOP.md`
+> section 2, skipping the repo steps, and add `proxy-blr` back to
+> `managerFilePatterns` in `renovate.json`. The IDs under "Retiring it" are
+> out of date.
+
 DigitalOcean droplet in BLR1 (Bangalore, 1 vCPU / 1 GB). Plex edge for
 clients in South Asia. It relays both Plex servers through their home proxies
 (see `../plex-edge/README.md`). BLR1 reaches both US coasts at about 210 ms; it

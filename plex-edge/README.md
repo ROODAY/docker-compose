@@ -9,8 +9,8 @@ to each server's home proxy.
 ```
 Seattle  -> proxy-west ------------------> intimidator (WA)
 Seattle  -> proxy-west -> proxy-east ----> engager (MA)
-India    -> proxy-blr  -> proxy-east ----> engager
-India    -> proxy-blr  -> proxy-west ----> intimidator
+India    -> proxy-blr  -> proxy-east ----> engager       (proxy-blr retired 2026-11-29)
+India    -> proxy-blr  -> proxy-west ----> intimidator   (proxy-blr retired 2026-11-29)
 ```
 
 ## How it works
@@ -25,7 +25,7 @@ client's resolver (or the client subnet, when the resolver sends ECS).
 |---|---|---|---|
 | proxy-west (SFO3) | 137.184.32.90 | us-west-1 | `09a1e5a7-636e-5102-09c4-f5f30b10a302` |
 | proxy-east (NYC3) | 104.248.10.1 | us-east-1 | `51a1e5a7-6cd3-5102-09ce-ca6d7a595252` |
-| proxy-blr (BLR1) | see proxy-blr/README.md | ap-south-2 | see proxy-blr/README.md |
+| proxy-blr (BLR1) | retired 2026-11-29 (see proxy-blr/README.md) | ap-south-2 | deleted |
 
 The names Plex advertises, `plex-proxy.<server>.rooday.com`, are grey CNAMEs
 to `edge.cdn.rooday.com` in Cloudflare, so the Plex settings never change.
