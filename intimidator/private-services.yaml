@@ -443,7 +443,7 @@ services:
     labels:
       - autoheal=true
   piper:
-    image: lscr.io/linuxserver/piper:2.5.4-ls141
+    image: lscr.io/linuxserver/piper:2.5.4-ls142
     container_name: wyoming-piper
     restart: unless-stopped
     networks:
