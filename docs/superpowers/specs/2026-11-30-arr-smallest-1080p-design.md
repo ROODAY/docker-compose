@@ -104,3 +104,18 @@ recyclarr 9.0.0 was automerged on about 2026-11-29 and has crashed on start sinc
 - Exact quality-definition numbers, and whether recyclarr 9 supports per-quality size overrides.
 - The custom format JSON schema for the size spec (check against an existing Radarr export).
 - How to pace the downgrade pass.
+
+## Implementation notes (2026-11-30, as built on intimidator and engager)
+
+- **recyclarr 9 fixed** (PR #60): `RECYCLARR_API_KEY` from `.env` plus `restart: unless-stopped`. The server syncs daily at 00:00 local time.
+- **Host files** (not in git; same on both hosts). Paths are under `/mnt/docker/recyclarr` on intimidator and `~/docker-compose/engager/data/recyclarr` on engager:
+  - `configs/hd-bluray-web.yml`, `configs/web-1080p.yml`
+  - `settings.yml` (`resource_providers` for both local custom-format folders)
+  - `custom-formats/radarr/size-*.json` (size bands, in GiB: Radarr compares against `min`/`max` GiB)
+  - `custom-formats/{radarr,sonarr}/lq-allow-small.json`
+  - Originals: `configs.bak-2026-11-30/`, `settings.yml.bak-2026-11-30`
+- **TRaSH group defaults:** Golden Rule HD, HD/UHD boost and Sonarr's Streaming Services General sync *by default*, so they are under `skip`. LQ is a default in the Unwanted group, so it is under `exclude`.
+- **LQ exception (user decision):** TRaSH LQ was replaced by a local copy named "LQ (small groups allowed)", at -10000, that drops YTS/YIFY, PSA, Pahe, MeGusta and (Radarr) Tigole. YTS was most of the existing small files. The copy does **not** follow guide updates; regenerate it from `trash-guides/.../json/{radarr,sonarr}/cf/lq.json` if TRaSH changes LQ. To block a group again, add its spec back and sync. Existing files from that group then score -10000 and are replaced on the next search.
+- **Minimum seeders 11**: `torrentBaseSettings.appMinimumSeeders` on every Prowlarr indexer (5 on intimidator, 4 on engager), synced to both apps.
+- **Radarr Cutoff Unmet ignores custom format score** (`MovieCutoffService.cs` is quality-only), so the movie downgrade pass searches movies whose file scores below 400 with `MoviesSearch`, 50 at a time. Sonarr's Cutoff Unmet does include score, so TV uses the built-in `CutoffUnmetEpisodeSearch`. Driver: `~/arr-downgrade/pass.py` on each host (log next to it).
+- **Verified:** existing movie files score by size; episodes from season packs carry Season Pack; spot check on a 14.3 GiB movie ranked a 2.3 GiB YTS release (47 seeders) first.
