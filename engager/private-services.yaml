@@ -210,6 +210,7 @@ services:
   recyclarr:
     image: ghcr.io/recyclarr/recyclarr:9.0.0
     container_name: recyclarr
+    restart: unless-stopped
     networks:
       - private
     init: true
@@ -218,7 +219,9 @@ services:
       - ./data/recyclarr:/config
     environment:
       - TZ=America/New_York
-    # No healthcheck: it has no restart policy and is not expected to stay up.
+      - RECYCLARR_API_KEY=${RECYCLARR_API_KEY}
+    # v9 runs as a long-lived server (scheduled syncs in settings.yml) and
+    # refuses to start without RECYCLARR_API_KEY (>=32 chars, set in .env).
     labels:
       - traefik.enable=false
   cleanuparr:
