@@ -62,6 +62,39 @@ services:
       - traefik.enable=false
       - autoheal=true
 
+  # Photo slideshow for the living-room TV's screensaver (ImmichFrame Android app,
+  # com.immichframe.immichframe/.ScreenSaverService). LAN-only on :8090; never route it
+  # publicly. Settings, including the Immich API key (read-only scopes), live in
+  # immichframe.db in the config volume, edited at http://<host>:8090/admin.
+  # Settings are no longer read from env vars; only the admin password and TZ are.
+  immichframe:
+    container_name: immichframe
+    image: ghcr.io/immichframe/immichframe:v1.0.40.0
+    networks:
+      - public
+    environment:
+      - TZ=America/Los_Angeles
+      - IMMICHFRAME_ADMIN_PASSWORD=${IMMICHFRAME_ADMIN_PASSWORD}
+    volumes:
+      # Runs as uid 1000; the host folder must be owned by 1000:1000.
+      - ${BASE_DOCKER_VOLUME_PATH}/immichframe:/app/Config
+    ports:
+      - "8090:8080"
+    depends_on:
+      - immich-server
+    restart: unless-stopped
+    # No curl/wget in the image (dotnet aspnet base); check the port answers.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 5s
+    labels:
+      - traefik.enable=false
+      - autoheal=true
+
   redis:
     container_name: immich_redis
     networks:
