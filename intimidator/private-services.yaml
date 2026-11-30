@@ -20,8 +20,6 @@ services:
       - private
     ports:
       - 9091:9091 # qbittorrent webui, published HERE not on qbittorrent
-      - ${TRANSMISSION_PEER_PORT}:${TRANSMISSION_PEER_PORT}
-      - ${TRANSMISSION_PEER_PORT}:${TRANSMISSION_PEER_PORT}/udp
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/gluetun:/gluetun
       - /home/rooday/openvpn:/gluetun/custom/
@@ -29,6 +27,9 @@ services:
     environment:
       - VPN_SERVICE_PROVIDER=custom
       - VPN_TYPE=wireguard
+      # Static port from the VPN provider: let peers in on the tunnel (qBittorrent
+      # listens on it via TORRENTING_PORT). gluetun drops inbound VPN traffic otherwise.
+      - FIREWALL_VPN_INPUT_PORTS=${TRANSMISSION_PEER_PORT}
       - TZ=America/Los_Angeles
       - DNS_UPSTREAM_RESOLVER_TYPE=doh
     logging:
