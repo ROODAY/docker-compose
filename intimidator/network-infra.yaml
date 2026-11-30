@@ -1,4 +1,13 @@
 # for port mapping, left side is host, right side is container
+# Healthcheck timing for this file's services. start_interval polls every 5 s
+# during start_period, so a fresh container reports healthy within seconds.
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s
+  start_interval: 5s
+
 networks:
   public:
     name: public
@@ -6,6 +15,11 @@ networks:
   private:
     name: private
     driver: bridge
+  # Only socket-proxy and autoheal. internal: no route out of the host.
+  socket-proxy:
+    name: socket-proxy
+    driver: bridge
+    internal: true
 services:
   tailscale:
     image: tailscale/tailscale:v1.104.7
@@ -17,6 +31,11 @@ services:
       - TS_AUTHKEY=${TS_AUTHKEY}
       - TS_STATE_DIR=/var/lib/tailscale
       - TS_EXTRA_ARGS=--advertise-tags=tag:container --advertise-exit-node
+      # Serve /healthz on loopback for the healthcheck below: 200 once the node
+      # has a tailnet IP. Containers sharing this namespace also probe it to
+      # tell whether they are still in tailscale's live namespace.
+      - TS_ENABLE_HEALTH_CHECK=true
+      - TS_LOCAL_ADDR_PORT=127.0.0.1:9002
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/tailscale:/var/lib/tailscale
     devices:
@@ -25,6 +44,11 @@ services:
       - net_admin
       - sys_module
     restart: unless-stopped
+    # No autoheal: tailscaled reconnects on its own, and restarting it strands
+    # the containers in its namespace until they are restarted too.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9002/healthz"]
     labels:
       - traefik.enable=false
   traefik-ts:
@@ -56,11 +80,23 @@ services:
       - --entrypoints.web.http.redirections.entryPoint.to=websecure
       - --entrypoints.web.http.redirections.entryPoint.scheme=https
       - --entrypoints.websecure.address=:443
+      # /ping on its own loopback entrypoint, for the healthcheck only. web and
+      # websecure stay the default entrypoints for routers that name none.
+      - --ping=true
+      - --ping.entrypoint=ping
+      - --entrypoints.ping.address=127.0.0.1:8082
+      - --entrypoints.web.asDefault=true
+      - --entrypoints.websecure.asDefault=true
       - --certificatesresolvers.cloudflare.acme.dnschallenge=true
       - --certificatesresolvers.cloudflare.acme.dnschallenge.provider=cloudflare
       - --certificatesresolvers.cloudflare.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53
       - --certificatesresolvers.cloudflare.acme.email=${TRAEFIK_CLOUDFLARE_EMAIL}
       - --certificatesresolvers.cloudflare.acme.storage=/letsencrypt/acme.json
+    # Also fails when tailscale was restarted without this container: then
+    # nothing listens on tailscale's :9002 in the namespace it was left in.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8082/ping && nc -z 127.0.0.1 9002"]
     labels:
       - traefik.enable=true
       # Traefik Dashboard
@@ -90,6 +126,7 @@ services:
       - traefik.http.middlewares.ha-headers.headers.customrequestheaders.X-Forwarded-Host=ha.intimidator.ts.rooday.com
       - traefik.http.middlewares.ha-headers.headers.customrequestheaders.X-Forwarded-Port=443
       - traefik.http.routers.homeassistant.middlewares=ha-headers
+      - autoheal=true
   traefik:
     image: traefik:v3.8.0
     container_name: traefik
@@ -120,6 +157,13 @@ services:
       - --entrypoints.web.http.redirections.entryPoint.to=websecure
       - --entrypoints.web.http.redirections.entryPoint.scheme=https
       - --entrypoints.websecure.address=:443
+      # /ping on its own loopback entrypoint, for the healthcheck only. web and
+      # websecure stay the default entrypoints for routers that name none.
+      - --ping=true
+      - --ping.entrypoint=ping
+      - --entrypoints.ping.address=127.0.0.1:8082
+      - --entrypoints.web.asDefault=true
+      - --entrypoints.websecure.asDefault=true
       - --entrypoints.websecure.http.tls=true
       # - --entrypoints.websecure-immich.address=:8443  # Keep the same port!
       # - --entrypoints.websecure-immich.http.tls=true
@@ -131,6 +175,9 @@ services:
       - --certificatesresolvers.cloudflare.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53
       - --certificatesresolvers.cloudflare.acme.email=${TRAEFIK_CLOUDFLARE_EMAIL}
       - --certificatesresolvers.cloudflare.acme.storage=/letsencrypt/acme.json
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8082/ping"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.traefik.rule=Host(`traefik.intimidator.rooday.com`)
@@ -165,6 +212,7 @@ services:
       - traefik.http.middlewares.nc-dav.redirectregex.regex=https://(.*)/.well-known/(card|cal)dav
       - traefik.http.middlewares.nc-dav.redirectregex.replacement=https://$${1}/remote.php/dav/
       - traefik.http.routers.nextcloud.middlewares=nc-headers,nc-security,nc-dav
+      - autoheal=true
   cloudflare-ddns:
     image: timothyjmiller/cloudflare-ddns:2.3.1
     container_name: cloudflare-ddns
@@ -177,5 +225,48 @@ services:
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/cloudflare-ddns/ddns.config.json:/config.json
     restart: unless-stopped
+    labels:
+      - traefik.enable=false
+      - autoheal=true
+  # The Docker API for autoheal, cut down to what it uses: list containers
+  # and restart them. ALLOW_RESTARTS also lets stop and kill through (one
+  # rule in the image's haproxy config); every other write is refused.
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    container_name: socket-proxy
+    restart: unless-stopped
+    networks:
+      - socket-proxy
+    environment:
+      - CONTAINERS=1
+      - ALLOW_RESTARTS=1
+      - EVENTS=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    labels:
+      - traefik.enable=false
+  # Docker only restarts a container when it exits, never when it is merely
+  # unhealthy. autoheal restarts running containers labelled autoheal=true
+  # once they turn unhealthy. Databases and the network namespace owners
+  # (tailscale, gluetun) are deliberately not labelled. Upstream only
+  # publishes a rebuilt `latest` (1.2.0 cannot talk to a plain-HTTP socket
+  # proxy), so Renovate pins it by digest.
+  autoheal:
+    image: willfarrell/autoheal:latest@sha256:49263c4aade3d23ec622b93e24de9393525319de75caf57823543b5e6db86cd0
+    container_name: autoheal
+    restart: unless-stopped
+    networks:
+      - socket-proxy
+    depends_on:
+      - socket-proxy
+    environment:
+      - DOCKER_SOCK=tcp://socket-proxy:2375
+      - AUTOHEAL_CONTAINER_LABEL=autoheal
+      # Wait out boot before the first check; each container's own
+      # start_period covers the rest.
+      - AUTOHEAL_START_PERIOD=120
     labels:
       - traefik.enable=false

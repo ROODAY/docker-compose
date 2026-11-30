@@ -26,7 +26,9 @@ Daily at 04:30 local time (up to 30 minutes of jitter):
 5. Waits 15 s, then fails the run if any container with an `always` or
    `unless-stopped` restart policy is not running (one-shot jobs with
    `restart: "no"` are skipped), so a service that dies right after starting
-   alerts instead of reporting a good deploy.
+   alerts instead of reporting a good deploy. It then waits (up to 10 min,
+   `HEALTH_TIMEOUT`) while any healthcheck is still `starting`, and fails the
+   run if any container is `unhealthy`, or still `starting` at the deadline.
 6. Prunes images no container uses (running or stopped), unused networks and
    build cache. Containers are never removed, so one that died keeps its logs
    for debugging. Volumes are kept. Old versions are not kept locally; a
@@ -72,9 +74,9 @@ sudo bash ./engager/systemd/install.sh
 does not record the executable bit; the script does not rely on it.
 
 It copies `update-containers.sh` to `/usr/local/lib/engager-updater/`, installs
-both units to `/etc/systemd/system/`, runs `systemctl daemon-reload`, and
-enables + starts `engager-update.timer`. Running it again is a no-op when
-nothing changed.
+the units to `/etc/systemd/system/`, runs `systemctl daemon-reload`, and
+enables + starts `engager-update.timer` and `engager-health.timer`. Running it
+again is a no-op when nothing changed.
 
 ## Check for a newer installed version
 
@@ -125,6 +127,26 @@ EOF
 Without that file the hook logs a line and sends nothing. To send a test email
 built from the last run's log: `sudo systemctl start engager-update-notify.service`.
 
+## Health report
+
+`engager-health.timer` runs `health-report.sh` every 5 minutes. It pushes to a
+Kuma push monitor: DOWN, naming them, when a running container is unhealthy or
+a container with an `always`/`unless-stopped` policy is not running; UP
+otherwise. The message also lists what autoheal restarted since the last run.
+While `engager-update.service` is running it pushes UP without checking, since
+the deploy recreates containers on purpose.
+
+Create a push monitor named `engager health` (heartbeat interval 600 s, so one
+missed run is tolerated) and add its URL to `/etc/default/compose-updater`:
+
+```bash
+KUMA_HEALTH_PUSH_URL="https://status.rooday.com/api/push/<health token>"
+```
+
+Without it the timer logs a line and pushes nothing. Run one report now:
+`sudo systemctl start engager-health.service`, then
+`journalctl -u engager-health -n 5`.
+
 ## Rollback
 
 Revert the offending commit on `main`, then:
@@ -152,3 +174,6 @@ sudo bash ./engager/systemd/install.sh --uninstall
 | `engager/systemd/engager-update.timer` | `/etc/systemd/system/engager-update.timer` |
 | `engager/systemd/notify-failure.sh` | `/usr/local/lib/engager-updater/notify-failure.sh` |
 | `engager/systemd/engager-update-notify.service` | `/etc/systemd/system/engager-update-notify.service` |
+| `engager/systemd/health-report.sh` | `/usr/local/lib/engager-updater/health-report.sh` |
+| `engager/systemd/engager-health.service` | `/etc/systemd/system/engager-health.service` |
+| `engager/systemd/engager-health.timer` | `/etc/systemd/system/engager-health.timer` |

@@ -13,6 +13,9 @@ Differences on the droplets:
   A failed run marks a push monitor DOWN with the error line; a good run
   pushes UP. Set the push monitor's heartbeat interval to ~25h so a timer
   that stops firing alerts too.
+- **Health:** `proxy-west-health.timer` pushes container health every 5 minutes
+  to a third push monitor (`KUMA_HEALTH_PUSH_URL`, heartbeat interval 600 s).
+  See "Health report" in `intimidator/systemd/README.md`.
 
 ## Install
 
@@ -20,6 +23,7 @@ Differences on the droplets:
 sudo tee /etc/default/compose-updater >/dev/null <<'EOF'
 KUMA_PUSH_URL="https://status.rooday.com/api/push/<deploy token>"
 BACKUP_PUSH_URL="https://status.rooday.com/api/push/<backup token>"
+KUMA_HEALTH_PUSH_URL="https://status.rooday.com/api/push/<health token>"
 EOF
 sudo chmod 600 /etc/default/compose-updater
 sudo bash ./proxy-west/systemd/install.sh

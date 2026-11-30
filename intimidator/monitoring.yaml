@@ -1,4 +1,13 @@
 # for port mapping, left side is host, right side is container
+# Healthcheck timing for this file's services. start_interval polls every 5 s
+# during start_period, so a fresh container reports healthy within seconds.
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s
+  start_interval: 5s
+
 services:
   influxdb:
     image: influxdb:2.10.1
@@ -17,6 +26,10 @@ services:
       - INFLUXDB_DB=db0
       # - DOCKER_INFLUXDB_INIT_MODE=setup
     restart: unless-stopped
+    # No autoheal: databases are not restarted automatically.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8086/health"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.influxdb.rule=Host(`influxdb.intimidator.rooday.com`)
@@ -39,9 +52,13 @@ services:
       - GF_SECURITY_ADMIN_USER=${FFD_GF_SECURITY_ADMIN_USER}
       - GF_SECURITY_ADMIN_PASSWORD=${FFD_GF_SECURITY_ADMIN_PASSWORD}
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/api/health"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.grafana.rule=Host(`grafana.intimidator.rooday.com`)
       - traefik.http.services.grafana.loadbalancer.server.port=3000
       - traefik.http.routers.grafana.entrypoints=websecure
       - traefik.http.routers.grafana.tls.certresolver=cloudflare
+      - autoheal=true

@@ -1,4 +1,13 @@
 # for port mapping, left side is host, right side is container
+# Healthcheck timing for this file's services. start_interval polls every 5 s
+# during start_period, so a fresh container reports healthy within seconds.
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s
+  start_interval: 5s
+
 services:
   plex:
     image: lscr.io/linuxserver/plex:1.43.5.11079-b3b13e506-ls334
@@ -20,12 +29,17 @@ services:
     devices:
       - /dev/dri:/dev/dri
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:32400/identity"]
+      start_period: 120s
     labels:
       - traefik.enable=true
       - traefik.http.routers.plex.rule=Host(`plex.engager.rooday.com`)
       - traefik.http.services.plex.loadbalancer.server.port=32400
       - traefik.http.routers.plex.entrypoints=websecure
       - traefik.http.routers.plex.tls.certresolver=cloudflare
+      - autoheal=true
   kometa:
     image: kometateam/kometa:v2.5.5
     container_name: kometa
@@ -36,6 +50,7 @@ services:
     volumes:
       - ./data/kometa:/config
     restart: unless-stopped
+    # No healthcheck: kometa is a scheduler with no endpoint to probe.
     labels:
       - traefik.enable=false
   tautulli:
@@ -54,12 +69,16 @@ services:
     ports:
       - 8181:8181
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8181/status"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.tautulli.rule=Host(`tautulli.engager.rooday.com`)
       - traefik.http.services.tautulli.loadbalancer.server.port=8181
       - traefik.http.routers.tautulli.entrypoints=websecure
       - traefik.http.routers.tautulli.tls.certresolver=cloudflare
+      - autoheal=true
   librespeed:
     image: lscr.io/linuxserver/librespeed:v6.3.1-ls304
     container_name: librespeed
@@ -75,12 +94,16 @@ services:
     ports:
       - 8567:80
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.librespeed.rule=Host(`librespeed.engager.rooday.com`)
       - traefik.http.services.librespeed.loadbalancer.server.port=80
       - traefik.http.routers.librespeed.entrypoints=websecure
       - traefik.http.routers.librespeed.tls.certresolver=cloudflare
+      - autoheal=true
   corsproxy:
     image: imjacobclark/cors-container:latest@sha256:0fa1b36a5153f8cd05280221e7321fc37edfba97c808f35575f73ec094e12dd4
     container_name: corsproxy
@@ -89,6 +112,9 @@ services:
     ports:
       - 3333:3000
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/"]
     labels:
       # This image only publishes a `latest` tag; Renovate pins it by digest.
       - traefik.enable=true
@@ -96,6 +122,7 @@ services:
       - traefik.http.services.corsproxy.loadbalancer.server.port=3000
       - traefik.http.routers.corsproxy.entrypoints=websecure
       - traefik.http.routers.corsproxy.tls.certresolver=cloudflare
+      - autoheal=true
   plexautolanguages:
     image: ghcr.io/journeydocker/plex-auto-languages:1.6.1
     container_name: PlexAutoLanguages
@@ -110,3 +137,4 @@ services:
     restart: unless-stopped
     labels:
       - traefik.enable=false
+      - autoheal=true

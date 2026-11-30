@@ -1,0 +1,12 @@
+[Unit]
+Description=proxy-east container health report to Uptime Kuma
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+StateDirectory=proxy-east-health
+ExecStart=/usr/local/lib/proxy-east-updater/health-report.sh proxy-east-update.service
+TimeoutStartSec=2min

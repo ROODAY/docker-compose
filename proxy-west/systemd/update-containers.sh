@@ -154,6 +154,34 @@ if ((${#not_running[@]})); then
   die "not running after deploy: ${not_running[*]}"
 fi
 
+# Then wait for healthchecks to settle and fail the run if any container is
+# unhealthy, so a bad image or config alerts instead of quietly going live.
+# `starting` is waited out: each service sets its own start_period, and
+# autoheal may restart one meanwhile. Not `up --wait`, which also fails on
+# the one-shot containers that exit by design.
+HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-600}"
+health_deadline=$((SECONDS + HEALTH_TIMEOUT))
+while :; do
+  starting=()
+  unhealthy=()
+  while read -r name health; do
+    case "$health" in
+      starting) starting+=("${name#/}") ;;
+      unhealthy) unhealthy+=("${name#/}") ;;
+    esac
+  done < <(docker compose ps -q | xargs -r docker inspect -f '{{.Name}} {{if .State.Health}}{{.State.Health.Status}}{{end}}')
+  if ((${#starting[@]} == 0 || SECONDS >= health_deadline)); then
+    break
+  fi
+  sleep 10
+done
+if ((${#unhealthy[@]})); then
+  die "unhealthy after deploy: ${unhealthy[*]}"
+fi
+if ((${#starting[@]})); then
+  die "healthcheck still starting after ${HEALTH_TIMEOUT}s: ${starting[*]}"
+fi
+
 # Remove every image no container uses (running or stopped), unused networks
 # and build cache. Pinned tags are never "dangling", so a plain `image prune`
 # kept every superseded version forever and filled the disk. Rollback does not

@@ -1,0 +1,12 @@
+[Unit]
+Description=proxy-west container health report to Uptime Kuma
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+StateDirectory=proxy-west-health
+ExecStart=/usr/local/lib/proxy-west-updater/health-report.sh proxy-west-update.service
+TimeoutStartSec=2min

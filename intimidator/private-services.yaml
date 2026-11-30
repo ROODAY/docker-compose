@@ -1,4 +1,13 @@
 # for port mapping, left side is host, right side is container
+# Healthcheck timing for this file's services. start_interval polls every 5 s
+# during start_period, so a fresh container reports healthy within seconds.
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s
+  start_interval: 5s
+
 services:
   gluetun:
     image: qmcgaw/gluetun:v3.41.3
@@ -27,6 +36,8 @@ services:
       options:
         max-size: 10m
     restart: unless-stopped
+    # Healthcheck is built into the image. No autoheal: gluetun restarts the
+    # VPN itself, and restarting the container strands qbittorrent.
     labels:
       - traefik.enable=true
       - traefik.http.routers.qbittorrent.rule=Host(`qbit.intimidator.ts.rooday.com`)
@@ -56,6 +67,14 @@ services:
       options:
         max-size: 10m
     restart: unless-stopped
+    # The web UI, plus gluetun's health server. That server answers (with any
+    # status, even while the VPN reconnects) only inside gluetun's live
+    # namespace, so this fails if gluetun restarted without qbittorrent.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:9091/ && curl -s -o /dev/null http://127.0.0.1:9999/"]
+    labels:
+      - autoheal=true
   bazarr:
     image: lscr.io/linuxserver/bazarr:v1.6.2-ls374
     container_name: bazarr
@@ -69,12 +88,16 @@ services:
       - ${BASE_DOCKER_VOLUME_PATH}/bazarr:/config
       - /mnt/storage/media:/data/media
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:6767/api/system/ping"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.bazarr.rule=Host(`bazarr.intimidator.ts.rooday.com`)
       - traefik.http.services.bazarr.loadbalancer.server.port=6767
       - traefik.http.routers.bazarr.entrypoints=websecure
       - traefik.http.routers.bazarr.tls.certresolver=cloudflare
+      - autoheal=true
   prowlarr:
     # Stable channel, same tag as engager. 3.0.x is still a develop pre-release;
     # move both hosts together once LinuxServer publishes a stable 3.x tag.
@@ -89,12 +112,16 @@ services:
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/prowlarr:/config
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:9696/ping"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.prowlarr.rule=Host(`prowlarr.intimidator.ts.rooday.com`)
       - traefik.http.services.prowlarr.loadbalancer.server.port=9696
       - traefik.http.routers.prowlarr.entrypoints=websecure
       - traefik.http.routers.prowlarr.tls.certresolver=cloudflare
+      - autoheal=true
   radarr:
     image: lscr.io/linuxserver/radarr:7.0.3.10918-ls329
     container_name: radarr
@@ -108,12 +135,16 @@ services:
       - ${BASE_DOCKER_VOLUME_PATH}/radarr:/config
       - /mnt/storage:/data
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:7878/ping"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.radarr.rule=Host(`radarr.intimidator.ts.rooday.com`)
       - traefik.http.services.radarr.loadbalancer.server.port=7878
       - traefik.http.routers.radarr.entrypoints=websecure
       - traefik.http.routers.radarr.tls.certresolver=cloudflare
+      - autoheal=true
   sonarr:
     image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls329
     container_name: sonarr
@@ -127,12 +158,16 @@ services:
       - ${BASE_DOCKER_VOLUME_PATH}/sonarr:/config
       - /mnt/storage:/data
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8989/ping"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.sonarr.rule=Host(`sonarr.intimidator.ts.rooday.com`)
       - traefik.http.services.sonarr.loadbalancer.server.port=8989
       - traefik.http.routers.sonarr.entrypoints=websecure
       - traefik.http.routers.sonarr.tls.certresolver=cloudflare
+      - autoheal=true
   lidarr:
     image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls50
     container_name: lidarr
@@ -148,12 +183,16 @@ services:
     ports:
       - 8686:8686
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8686/ping"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.lidarr.rule=Host(`lidarr.intimidator.ts.rooday.com`)
       - traefik.http.services.lidarr.loadbalancer.server.port=8686
       - traefik.http.routers.lidarr.entrypoints=websecure
       - traefik.http.routers.lidarr.tls.certresolver=cloudflare
+      - autoheal=true
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
     container_name: flaresolverr
@@ -165,12 +204,16 @@ services:
       - CAPTCHA_SOLVER=${CAPTCHA_SOLVER:-none}
       - TZ=America/Los_Angeles
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8191/health"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.flaresolverr.rule=Host(`flaresolverr.intimidator.ts.rooday.com`)
       - traefik.http.services.flaresolverr.loadbalancer.server.port=8191
       - traefik.http.routers.flaresolverr.entrypoints=websecure
       - traefik.http.routers.flaresolverr.tls.certresolver=cloudflare
+      - autoheal=true
   recyclarr:
     image: ghcr.io/recyclarr/recyclarr:9.0.0
     container_name: recyclarr
@@ -182,6 +225,7 @@ services:
       - ${BASE_DOCKER_VOLUME_PATH}/recyclarr:/config
     environment:
       - TZ=America/Los_Angeles
+    # No healthcheck: it has no restart policy and is not expected to stay up.
     labels:
       - traefik.enable=false
   scrutiny:
@@ -209,12 +253,17 @@ services:
       - /dev/disk/by-id/ata-ST12000VN0007-2GS116_ZJV3F9K8:/dev/sde # tank drive 1
       - /dev/disk/by-id/ata-ST12000VN0007-2GS116_ZJV15X25:/dev/sdf # tank drive 2
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/api/health"]
+      start_period: 120s
     labels:
       - traefik.enable=true
       - traefik.http.routers.scrutiny.rule=Host(`scrutiny.intimidator.ts.rooday.com`)
       - traefik.http.services.scrutiny.loadbalancer.server.port=8080
       - traefik.http.routers.scrutiny.entrypoints=websecure
       - traefik.http.routers.scrutiny.tls.certresolver=cloudflare
+      - autoheal=true
   glances:
     image: nicolargo/glances:4.5.9
     restart: unless-stopped
@@ -228,12 +277,16 @@ services:
       - /etc/os-release:/etc/os-release:ro
     environment:
       - "GLANCES_OPT=-w"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:61208/api/4/status"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.glances.rule=Host(`glances.intimidator.ts.rooday.com`)
       - traefik.http.services.glances.loadbalancer.server.port=61208
       - traefik.http.routers.glances.entrypoints=websecure
       - traefik.http.routers.glances.tls.certresolver=cloudflare
+      - autoheal=true
   actual:
     image: docker.io/actualbudget/actual-server:26.11.0
     container_name: actual
@@ -244,12 +297,17 @@ services:
       - 5006:5006
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/actual:/data
+    # The image has node but no curl or wget.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5006/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.actual.rule=Host(`actual.rooday.com`)
       - traefik.http.services.actual.loadbalancer.server.port=5006
       - traefik.http.routers.actual.entrypoints=websecure
       - traefik.http.routers.actual.tls.certresolver=cloudflare
+      - autoheal=true
   kometa:
     image: kometateam/kometa:v2.5.5
     container_name: kometa
@@ -261,6 +319,7 @@ services:
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/kometa:/config
     restart: unless-stopped
+    # No healthcheck: kometa is a scheduler with no endpoint to probe.
     labels:
       - traefik.enable=false
   calibre:
@@ -283,12 +342,17 @@ services:
       - 48181:8181
       - 48081:8081
     restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/"]
+      start_period: 120s
     labels:
       - traefik.enable=true
       - traefik.http.routers.calibre.rule=Host(`calibre.intimidator.ts.rooday.com`)
       - traefik.http.services.calibre.loadbalancer.server.port=8080
       - traefik.http.routers.calibre.entrypoints=websecure
       - traefik.http.routers.calibre.tls.certresolver=cloudflare
+      - autoheal=true
   obsidian-script-server:
     image: ghcr.io/rooday/obsidian-scripts-server:1.0.0
     container_name: obsidian-script-server
@@ -301,12 +365,17 @@ services:
     volumes:
       - /home/rooday/obsidian-scripts-server/.env:/usr/src/app/.env
     restart: unless-stopped
+    # No -f: every route needs auth, so a 401 is the healthy answer.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-sS", "-o", "/dev/null", "http://localhost:3000/"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.oss.rule=Host(`oss.intimidator.ts.rooday.com`)
       - traefik.http.services.oss.loadbalancer.server.port=3000
       - traefik.http.routers.oss.entrypoints=websecure
       - traefik.http.routers.oss.tls.certresolver=cloudflare
+      - autoheal=true
   cleanuparr:
     image: ghcr.io/cleanuparr/cleanuparr:2.11.3
     container_name: cleanuparr
@@ -335,6 +404,7 @@ services:
       - traefik.http.services.cleanuparr.loadbalancer.server.port=11011
       - traefik.http.routers.cleanuparr.entrypoints=websecure
       - traefik.http.routers.cleanuparr.tls.certresolver=cloudflare
+      - autoheal=true
   whisper:
     image: lscr.io/linuxserver/faster-whisper:gpu-legacy-v3.9.1-ls82
     container_name: wyoming-whisper-gpu
@@ -360,6 +430,14 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
+    # Wyoming is raw TCP, so the check is that the port accepts. The model
+    # loads before it listens.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "nc", "-z", "localhost", "10300"]
+      start_period: 300s
+    labels:
+      - autoheal=true
   piper:
     image: lscr.io/linuxserver/piper:2.5.4-ls141
     container_name: wyoming-piper
@@ -375,6 +453,13 @@ services:
       - ${BASE_DOCKER_VOLUME_PATH}/piper:/config
     ports:
       - "10200:10200"
+    # Wyoming is raw TCP.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "nc", "-z", "localhost", "10200"]
+      start_period: 120s
+    labels:
+      - autoheal=true
   ollama:
     image: ollama/ollama:0.40.19
     container_name: ollama
@@ -394,6 +479,13 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
+    # The image has no curl or wget; the CLI asks the local server.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "ollama", "list"]
+      start_period: 120s
+    labels:
+      - autoheal=true
   ollama-warmup:
     image: curlimages/curl:8.23.0
     container_name: ollama-warmup
@@ -412,3 +504,4 @@ services:
             -d '{"model":"qwen3:4b-instruct","prompt":"","keep_alive":-1,"options":{"num_ctx":8192}}' >/dev/null
           sleep 300
         done
+    # No healthcheck: a keep-alive loop with nothing to probe.
