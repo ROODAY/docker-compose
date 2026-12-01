@@ -153,7 +153,7 @@ services:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9002/healthz"]
 
   uptime-kuma:
-    image: louislam/uptime-kuma:2.5.12
+    image: louislam/uptime-kuma:2.5.13
     container_name: uptime-kuma
     restart: unless-stopped
     # Shares tailscale's network namespace so monitors can reach
