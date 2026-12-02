@@ -28,8 +28,16 @@ services:
     networks:
       - private
     environment:
-      - TS_AUTHKEY=${TS_AUTHKEY}
+      # TS_AUTHKEY in .env is the bare OAuth client secret (tskey-client-...),
+      # with no ?options: they are set here. ephemeral=false keeps the node when
+      # it goes offline; preauthorized=true skips device approval if it ever has
+      # to log in again (lost state).
+      - TS_AUTHKEY=${TS_AUTHKEY}?ephemeral=false&preauthorized=true
       - TS_STATE_DIR=/var/lib/tailscale
+      # Log in only when there is no saved state. The default (false) logs in on
+      # every start, and with an OAuth client secret that mints a new auth key
+      # each time.
+      - TS_AUTH_ONCE=true
       - TS_EXTRA_ARGS=--advertise-tags=tag:container --advertise-exit-node
       # Serve /healthz on loopback for the healthcheck below: 200 once the node
       # has a tailnet IP. Containers sharing this namespace also probe it to
