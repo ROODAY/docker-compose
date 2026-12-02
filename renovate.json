@@ -162,6 +162,13 @@
       "automergeType": "branch",
       "ignoreTests": true,
       "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "intimidator qbittorrent held below 5.3: 5.3.x stalls finished torrents at 100% (qBittorrent issue #25123). Remove once a release fixes it.",
+      "matchDatasources": ["docker"],
+      "matchFileNames": ["intimidator/**"],
+      "matchPackageNames": ["lscr.io/linuxserver/qbittorrent"],
+      "allowedVersions": "/^5[.]2[.][0-9]+$/"
     }
   ]
 }
