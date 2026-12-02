@@ -115,6 +115,16 @@
       "enabled": false
     },
     {
+      "description": "autoheal has no usable semver tag, so its digest moves with every upstream rebuild of latest. Automerge those on every host, proxies included, since one branch updates all four files and would not automerge if any file were left out.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["willfarrell/autoheal"],
+      "matchUpdateTypes": ["digest"],
+      "automerge": true,
+      "automergeType": "branch",
+      "ignoreTests": true,
+      "minimumReleaseAge": "3 days"
+    },
+    {
       "description": "Low-risk apps: automerge minor/patch/digest updates once 3 days old, committed straight to main. Opt-in list so new images stay manual.",
       "matchDatasources": ["docker"],
       "matchFileNames": ["engager/**", "intimidator/**"],
