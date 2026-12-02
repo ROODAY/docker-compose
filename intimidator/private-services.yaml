@@ -46,7 +46,9 @@ services:
       - traefik.http.routers.qbittorrent.entrypoints=websecure
       - traefik.http.routers.qbittorrent.tls.certresolver=cloudflare
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:5.3.1
+    # Held at 5.2.4: 5.3.x (libtorrent 2.1) leaves finished torrents stuck at 100% ("Unexpected data
+    # detected"), which this host's slow mergerfs disk turns into hours-long stalls. See renovate.json.
+    image: lscr.io/linuxserver/qbittorrent:5.2.4
     container_name: qbittorrent
     network_mode: "service:gluetun"
     # Shares gluetun's network namespace, so it must be recreated with it.
