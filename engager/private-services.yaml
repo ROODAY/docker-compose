@@ -175,6 +175,11 @@ services:
     ports:
       - 8989:8989
     restart: unless-stopped
+    # Sonarr 4.0.20 never frees interactive search results (Sonarr/Sonarr#9022,
+    # fixed on v5-develop by #9028), so it grows by GBs. The cap keeps it from
+    # crowding out the host; when it hits it, Docker restarts it. Drop this
+    # once a Sonarr release with the fix lands.
+    mem_limit: 2g
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8989/ping"]
