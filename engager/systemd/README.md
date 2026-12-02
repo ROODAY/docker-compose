@@ -131,13 +131,21 @@ built from the last run's log: `sudo systemctl start engager-update-notify.servi
 
 `engager-health.timer` runs `health-report.sh` every 5 minutes. It pushes to a
 Kuma push monitor: DOWN, naming them, when a running container is unhealthy or
-a container with an `always`/`unless-stopped` policy is not running; UP
-otherwise. The message also lists what autoheal restarted since the last run.
+a container with an `always`/`unless-stopped` policy is not running, on two
+runs in a row; UP otherwise. The first run that sees a problem pushes UP with
+`first check, DOWN if it persists: ...`, so a blip shorter than 5 minutes
+(gluetun reconnecting, say) does not alert. The message also lists what
+autoheal restarted since the last run.
 While `engager-update.service` is running it pushes UP without checking, since
 the deploy recreates containers on purpose.
 
-Create a push monitor named `engager health` (heartbeat interval 600 s, so one
-missed run is tolerated) and add its URL to `/etc/default/compose-updater`:
+Create a push monitor named `engager health` with heartbeat interval 900 s (one
+missed run is tolerated) and **retries 0**, and add its URL to
+`/etc/default/compose-updater`. Retries must be 0: the script already
+debounces, and Kuma 2 replaces a retried (PENDING) push with its own "No
+heartbeat in the time window" at its next check, so the alert would lose the
+container names. With retries 0, "No heartbeat" means the host or timer
+stopped pushing.
 
 ```bash
 KUMA_HEALTH_PUSH_URL="https://status.rooday.com/api/push/<health token>"

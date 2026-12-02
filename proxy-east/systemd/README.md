@@ -14,7 +14,8 @@ Differences on the droplets:
   pushes UP. Set the push monitor's heartbeat interval to ~25h so a timer
   that stops firing alerts too.
 - **Health:** `proxy-east-health.timer` pushes container health every 5 minutes
-  to a third push monitor (`KUMA_HEALTH_PUSH_URL`, heartbeat interval 600 s).
+  to a third push monitor (`KUMA_HEALTH_PUSH_URL`, heartbeat interval 900 s,
+  retries 0).
   See "Health report" in `intimidator/systemd/README.md`.
 
 ## Install
