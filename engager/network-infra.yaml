@@ -30,6 +30,10 @@ services:
     environment:
       - TS_AUTHKEY=${TS_AUTHKEY}?ephemeral=false
       - TS_STATE_DIR=/var/lib/tailscale
+      # Log in only when there is no saved state. The default (false) logs in on
+      # every start, and with an OAuth client secret that mints a new auth key
+      # each time.
+      - TS_AUTH_ONCE=true
       - TS_EXTRA_ARGS=--advertise-tags=tag:container --advertise-exit-node
       # Serve /healthz on loopback for the healthcheck below: 200 once the node
       # has a tailnet IP. Containers sharing this namespace also probe it to
