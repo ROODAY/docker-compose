@@ -3,7 +3,8 @@
 # every 5 minutes by the host's -health.timer.
 #
 # DOWN, naming them, when a container is unhealthy or a container that should
-# stay up (restart policy always/unless-stopped) is not running; UP otherwise.
+# stay up (restart policy always/unless-stopped) is not running on two runs in
+# a row; UP otherwise (with a note on the first run that sees it).
 # The message also names containers autoheal restarted since the last run, so
 # a flapping container shows in the monitor's history even while it is UP. A
 # host or timer that stops pushing goes DOWN on its own, once the monitor's
@@ -20,6 +21,7 @@ set -euo pipefail
 DEPLOY_UNIT="${1:?usage: health-report.sh <deploy unit>}"
 CONFIG="${NOTIFY_CONFIG:-/etc/default/compose-updater}"
 STATE_FILE="${STATE_DIRECTORY:-/tmp}/last-run"
+PROBLEMS_FILE="${STATE_DIRECTORY:-/tmp}/last-problems"
 
 log() { printf '%s\n' "$*" >&2; }
 
@@ -76,14 +78,31 @@ parts=()
 ((${#stopped[@]} == 0)) || parts+=("not running: ${stopped[*]}")
 ((${#healed[@]} == 0)) || parts+=("restarted by autoheal: ${healed[*]}")
 
+# A problem goes DOWN only when the previous run saw the same container too,
+# so a blip shorter than one interval (gluetun reconnecting) stays UP with a
+# note. The debounce is here rather than in the monitor's retries: Kuma 2
+# replaces a non-UP push with its own "No heartbeat in the time window" at the
+# next check, so a retried DOWN would alert without saying why.
+problems=()
+for p in "${unhealthy[@]}" "${stopped[@]}"; do problems+=("${p%% *}"); done
+seen_before=0
+for p in "${problems[@]}"; do
+  if grep -qxF -- "$p" "$PROBLEMS_FILE" 2>/dev/null; then seen_before=1; fi
+done
+printf '%s\n' "${problems[@]}" >"$PROBLEMS_FILE"
+
 status=up
-if ((${#unhealthy[@]} || ${#stopped[@]})); then
-  status=down
-fi
 msg="ok: $running running"
 if ((${#parts[@]})); then
   msg="${parts[0]}"
   for part in "${parts[@]:1}"; do msg+="; $part"; done
+fi
+if ((${#problems[@]})); then
+  if ((seen_before)); then
+    status=down
+  else
+    msg="first check, DOWN if it persists: $msg"
+  fi
 fi
 
 log "$status: $msg"
