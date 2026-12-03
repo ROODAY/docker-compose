@@ -1,17 +1,25 @@
-"""Keep a Forgejo pull mirror of every GitHub repo the token's user owns.
+"""Keep a Forgejo pull mirror of every GitHub repo the token can see.
 
 Runs as the forgejo-mirror container: one pass, then sleep SYNC_INTERVAL, forever.
-Each pass creates a mirror for any owned GitHub repo that has none yet. Forgejo
-itself keeps existing mirrors in sync ([mirror] DEFAULT_INTERVAL), so this only
-adds new ones. Mirrors of repos deleted or renamed on GitHub are left in place;
-that is the point of a backup. Remove those in the Forgejo UI if unwanted.
+Each pass lists every repo the GitHub user owns, collaborates on, or can reach
+as an org member, and creates a mirror for any that has none yet. Repos keep
+their GitHub path: the user's own go under the Forgejo token's user, and every
+other owner (org or person) gets a private Forgejo org of the same name, created
+if missing. Owners in EXCLUDE_OWNERS are skipped.
+
+Forgejo itself keeps existing mirrors in sync ([mirror] DEFAULT_INTERVAL), so
+this only adds new ones. Mirrors of repos deleted, renamed, or no longer
+shared on GitHub are left in place; that is the point of a backup. Remove those
+in the Forgejo UI if unwanted.
 
 Environment (set from intimidator/.env; see forgejo/README.md):
-  GITHUB_TOKEN    read-only GitHub token; Forgejo also stores it in each mirror
-                  to fetch private repos
-  FORGEJO_TOKEN   Forgejo token with write:repository and read:user
-  FORGEJO_URL     default http://forgejo:3000
-  SYNC_INTERVAL   seconds between passes, default 21600 (6 h)
+  GITHUB_TOKEN     classic GitHub token with the repo scope; Forgejo also stores
+                   it in each new mirror to fetch private repos
+  FORGEJO_TOKEN    Forgejo token with write:repository, write:organization and
+                   read:user
+  EXCLUDE_OWNERS   comma-separated GitHub owners to skip (case-insensitive)
+  FORGEJO_URL      default http://forgejo:3000
+  SYNC_INTERVAL    seconds between passes, default 21600 (6 h)
 """
 
 import json
@@ -19,10 +27,12 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 FORGEJO_URL = os.environ.get("FORGEJO_URL", "http://forgejo:3000").rstrip("/")
 INTERVAL = int(os.environ.get("SYNC_INTERVAL", "21600"))
+EXCLUDE_OWNERS = {o.strip().lower() for o in os.environ.get("EXCLUDE_OWNERS", "").split(",") if o.strip()}
 
 
 def log(msg):
@@ -58,25 +68,48 @@ def next_link(headers):
     return None
 
 
-def github_repos(token):
-    url = "https://api.github.com/user/repos?affiliation=owner&per_page=100"
-    repos = []
+def github_list(url, token):
+    items = []
     while url:
         status, page, headers = request("GET", url, token)
         if status != 200:
-            raise RuntimeError(f"GitHub repo list: HTTP {status}: {page}")
-        repos.extend(page)
+            raise RuntimeError(f"GitHub {url}: HTTP {status}: {page}")
+        items.extend(page)
         url = next_link(headers)
-    return repos
+    return items
 
 
-def sync_once(gh_token, fj_token):
-    status, me, _ = request("GET", f"{FORGEJO_URL}/api/v1/user", fj_token)
-    if status != 200:
-        raise RuntimeError(f"Forgejo /user: HTTP {status}: {me}")
-    owner = me["login"]
+def github_repos(token):
+    """Every repo the token's user owns, collaborates on, or reaches through an org."""
+    return github_list(
+        "https://api.github.com/user/repos?affiliation=owner,collaborator,organization_member&per_page=100",
+        token,
+    )
 
-    repos = github_repos(gh_token)
+
+def ensure_forgejo_org(org, fj_token):
+    """True if the Forgejo org exists or was created."""
+    status, _, _ = request("GET", f"{FORGEJO_URL}/api/v1/orgs/{urllib.parse.quote(org)}", fj_token)
+    if status == 200:
+        return True
+    if status != 404:
+        log(f"skip org {org}: Forgejo lookup HTTP {status}")
+        return False
+    status, result, _ = request(
+        "POST",
+        f"{FORGEJO_URL}/api/v1/orgs",
+        fj_token,
+        {"username": org, "visibility": "private", "description": f"Mirror of github.com/{org}"},
+    )
+    if status == 201:
+        log(f"created Forgejo org {org}")
+        return True
+    log(f"skip org {org}: could not create it in Forgejo: HTTP {status}: {result}")
+    return False
+
+
+def mirror_repos(repos, owner, gh_token, fj_token):
+    """Mirror each repo under the Forgejo user or org `owner`. Returns (created, failed)."""
     created = failed = 0
     for repo in repos:
         name = repo["name"]
@@ -115,8 +148,41 @@ def sync_once(gh_token, fj_token):
         else:
             log(f"FAILED {repo['full_name']}: HTTP {status}: {result}")
             failed += 1
+    return created, failed
 
-    log(f"pass done: {len(repos)} GitHub repos, {created} new mirrors, {failed} failures")
+
+def sync_once(gh_token, fj_token):
+    status, me, _ = request("GET", f"{FORGEJO_URL}/api/v1/user", fj_token)
+    if status != 200:
+        raise RuntimeError(f"Forgejo /user: HTTP {status}: {me}")
+    status, gh_me, _ = request("GET", "https://api.github.com/user", gh_token)
+    if status != 200:
+        raise RuntimeError(f"GitHub /user: HTTP {status}: {gh_me}")
+
+    by_owner = {}
+    for repo in github_repos(gh_token):
+        by_owner.setdefault(repo["owner"]["login"], []).append(repo)
+
+    total = created = failed = skipped = 0
+    for gh_owner in sorted(by_owner, key=str.lower):
+        repos = by_owner[gh_owner]
+        if gh_owner.lower() in EXCLUDE_OWNERS:
+            skipped += len(repos)
+            continue
+        if gh_owner.lower() == gh_me["login"].lower():
+            owner = me["login"]
+        elif ensure_forgejo_org(gh_owner, fj_token):
+            owner = gh_owner
+        else:
+            failed += len(repos)
+            continue
+        c, f = mirror_repos(repos, owner, gh_token, fj_token)
+        total += len(repos)
+        created += c
+        failed += f
+
+    log(f"pass done: {total} GitHub repos from {len(by_owner)} owners "
+        f"({skipped} excluded), {created} new mirrors, {failed} failures")
 
 
 def main():

@@ -1,4 +1,4 @@
-# Forgejo: a tailnet-only mirror of every GitHub repo, with a web UI.
+# Forgejo: a tailnet-only mirror of every GitHub repo you can read, with a web UI.
 # Setup (ZFS dataset, admin user, tokens) is in forgejo/README.md.
 # Healthcheck timing for this file's services. start_interval polls every 5 s
 # during start_period, so a fresh container reports healthy within seconds.
@@ -50,8 +50,9 @@ services:
       - traefik.http.routers.forgejo.tls.certresolver=cloudflare
       - autoheal=true
 
-  # Adds a Forgejo mirror for each new GitHub repo, every 6 hours. Forgejo
-  # keeps existing mirrors in sync on its own. Idles until both tokens are set.
+  # Adds a Forgejo mirror for each new GitHub repo the token can read (own,
+  # org and collaborator repos), every 6 hours. Forgejo keeps existing mirrors
+  # in sync on its own. Idles until both tokens are set.
   forgejo-mirror:
     image: python:3.15.2-alpine
     container_name: forgejo-mirror
@@ -71,6 +72,9 @@ services:
       - FORGEJO_TOKEN=${FORGEJO_MIRROR_FORGEJO_TOKEN:-}
       - FORGEJO_URL=http://forgejo:3000
       - SYNC_INTERVAL=21600
+      # GitHub owners not to mirror (orgs you're only a member of). EpicGames is
+      # the Unreal Engine source, ~42 GB.
+      - EXCLUDE_OWNERS=EpicGames,MLH,Bostonhacks,campus-experts
     # No healthcheck: a sync loop with nothing to probe. Failures are in its logs.
     labels:
       - traefik.enable=false
