@@ -91,6 +91,21 @@ while.
 
 Add an HTTP monitor for `https://forgejo.intimidator.ts.rooday.com/api/healthz`.
 
+### 5. Email
+
+Forgejo sends mail (password resets, notifications) through SES, as
+`Forgejo <forgejo@mail.rooday.com>`. It uses the same SES SMTP credentials as
+duplicacy-util. Put them in `intimidator/.env`:
+
+```
+FORGEJO_SMTP_USER=<SES SMTP username>
+FORGEJO_SMTP_PASSWORD=<SES SMTP password>
+```
+
+Then `docker compose up -d forgejo` and send a test mail from *Site
+administration → Configuration → Mailer configuration*. Mail goes to each
+user's account address (*Settings → Account*).
+
 ## Day to day
 
 - **Sync a repo now:** open the repo, go to *Settings → Mirror settings* and click

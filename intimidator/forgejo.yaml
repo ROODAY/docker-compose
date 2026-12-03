@@ -38,6 +38,16 @@ services:
       - FORGEJO__actions__ENABLED=false
       # How often each mirror fetches from GitHub (per-repo setting's default).
       - FORGEJO__mirror__DEFAULT_INTERVAL=4h
+      # Mail through SES, with the same SMTP credentials as duplicacy-util
+      # (mail.rooday.com is a verified SES identity). Mail goes to each user's
+      # account address; test it from Site administration -> Configuration.
+      - FORGEJO__mailer__ENABLED=true
+      - FORGEJO__mailer__PROTOCOL=smtp+starttls
+      - FORGEJO__mailer__SMTP_ADDR=email-smtp.us-east-1.amazonaws.com
+      - FORGEJO__mailer__SMTP_PORT=587
+      - FORGEJO__mailer__FROM=Forgejo <forgejo@mail.rooday.com>
+      - FORGEJO__mailer__USER=${FORGEJO_SMTP_USER:-}
+      - FORGEJO__mailer__PASSWD=${FORGEJO_SMTP_PASSWORD:-}
       - TZ=America/Los_Angeles
     healthcheck:
       <<: *healthcheck
