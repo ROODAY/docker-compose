@@ -22,7 +22,7 @@ networks:
     internal: true
 services:
   tailscale:
-    image: tailscale/tailscale:v1.104.7
+    image: tailscale/tailscale:v1.106.3
     container_name: tailscale
     hostname: intimidator
     networks:
