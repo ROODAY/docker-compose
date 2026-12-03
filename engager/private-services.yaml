@@ -314,3 +314,31 @@ services:
       - traefik.http.routers.ersatztv-logos.entrypoints=websecure
       - traefik.http.routers.ersatztv-logos.tls.certresolver=cloudflare
       - autoheal=true
+  legitifiarr:
+    image: ghcr.io/rooday/legitifiarr:0.1.1
+    container_name: legitifiarr
+    restart: unless-stopped
+    networks:
+      - private
+    # No ports: tailnet only, through traefik-ts. It reaches sonarr and radarr
+    # on the private network as http://sonarr:8989 and http://radarr:7878.
+    volumes:
+      - ./data/legitifiarr:/config
+    environment:
+      - TZ=America/New_York # the price refresh and library sync crons use it
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+    # No curl in the image (node:24-slim), so node's fetch probes it. Any HTTP
+    # answer counts: with login on, the API replies 401, which still means up.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9393/api/v1/system/status').then(()=>process.exit(0),()=>process.exit(1))"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.legitifiarr.rule=Host(`legitifiarr.engager.ts.rooday.com`)
+      - traefik.http.services.legitifiarr.loadbalancer.server.port=9393
+      - traefik.http.routers.legitifiarr.entrypoints=websecure
+      - traefik.http.routers.legitifiarr.tls.certresolver=cloudflare
+      - autoheal=true
