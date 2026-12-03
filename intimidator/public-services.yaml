@@ -62,6 +62,33 @@ services:
       - traefik.http.routers.tautulli.entrypoints=websecure
       - traefik.http.routers.tautulli.tls.certresolver=cloudflare
       - autoheal=true
+  # Year-in-review for Plex users. Reads plays from both Tautullis (this host's
+  # over the docker network, engager's by its public URL); Tautulli servers and
+  # API keys are set in the /admin page and stored in config.json, not here.
+  wrapperr:
+    image: ghcr.io/aunefyren/wrapperr:v3.3.1
+    container_name: wrapperr
+    networks:
+      - public
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TIMEZONE=America/Los_Angeles
+      - PLEX_AUTH=true
+      - APPLICATION_URL=https://wrapperr.intimidator.rooday.com
+    volumes:
+      - ${BASE_DOCKER_VOLUME_PATH}/wrapperr:/app/config
+    restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8282/"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.wrapperr.rule=Host(`wrapperr.intimidator.rooday.com`)
+      - traefik.http.services.wrapperr.loadbalancer.server.port=8282
+      - traefik.http.routers.wrapperr.entrypoints=websecure
+      - traefik.http.routers.wrapperr.tls.certresolver=cloudflare
+      - autoheal=true
   synclounge:
     image: ghcr.io/chrisae9/synclounge:6.4.30
     container_name: synclounge
