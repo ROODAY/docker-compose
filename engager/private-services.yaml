@@ -315,7 +315,7 @@ services:
       - traefik.http.routers.ersatztv-logos.tls.certresolver=cloudflare
       - autoheal=true
   legitifiarr:
-    image: ghcr.io/rooday/legitifiarr:0.1.1
+    image: ghcr.io/rooday/legitifiarr:0.1.2
     container_name: legitifiarr
     restart: unless-stopped
     networks:
@@ -330,11 +330,8 @@ services:
       driver: json-file
       options:
         max-size: 10m
-    # No curl in the image (node:24-slim), so node's fetch probes it. Any HTTP
-    # answer counts: with login on, the API replies 401, which still means up.
-    healthcheck:
-      <<: *healthcheck
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9393/api/v1/system/status').then(()=>process.exit(0),()=>process.exit(1))"]
+    # Healthcheck is built into the image: it probes /ping, which answers
+    # without credentials even when the app's own login is on.
     labels:
       - traefik.enable=true
       - traefik.http.routers.legitifiarr.rule=Host(`legitifiarr.engager.ts.rooday.com`)
