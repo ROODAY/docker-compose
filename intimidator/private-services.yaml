@@ -516,3 +516,45 @@ services:
           sleep 300
         done
     # No healthcheck: a keep-alive loop with nothing to probe.
+  ersatztv:
+    image: ghcr.io/ersatztv/legacy:v26.14.0
+    container_name: ersatztv
+    restart: unless-stopped
+    # private: traefik-ts serves the UI on the tailnet only (it has no login).
+    # public: Plex reaches the tuner as http://ersatztv:8409 on its network.
+    networks:
+      - private
+      - public
+    # Plex's DVR setup may want an IP rather than a container name; then give
+    # it this host's LAN IP and this port. Not forwarded on the router.
+    ports:
+      - 8409:8409
+    environment:
+      - TZ=America/Los_Angeles
+    volumes:
+      - ${BASE_DOCKER_VOLUME_PATH}/ersatztv:/config
+      # Same path as in the plex container, so ErsatzTV reads Plex's files
+      # straight from disk with no path replacement.
+      - /mnt/storage/media:/data/media:ro
+    # Intel QuickSync/VAAPI, as plex uses. Pick it in the channel's FFmpeg
+    # profile: 1920x1080, h264, aac, and MPEG-TS streaming mode so Plex Live
+    # TV plays the stream without transcoding it again.
+    devices:
+      - /dev/dri:/dev/dri
+    # HLS segments for the channels being watched; RAM instead of disk.
+    tmpfs:
+      - /transcode
+    # No curl or wget in the image, but it ships python3. The M3U playlist is
+    # a cheap request that needs the app and its database up.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8409/iptv/channels.m3u', timeout=5)"]
+      start_period: 120s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=private
+      - traefik.http.routers.ersatztv.rule=Host(`ersatztv.intimidator.ts.rooday.com`)
+      - traefik.http.services.ersatztv.loadbalancer.server.port=8409
+      - traefik.http.routers.ersatztv.entrypoints=websecure
+      - traefik.http.routers.ersatztv.tls.certresolver=cloudflare
+      - autoheal=true
