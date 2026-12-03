@@ -1,0 +1,76 @@
+# Forgejo: a tailnet-only mirror of every GitHub repo, with a web UI.
+# Setup (ZFS dataset, admin user, tokens) is in forgejo/README.md.
+# Healthcheck timing for this file's services. start_interval polls every 5 s
+# during start_period, so a fresh container reports healthy within seconds.
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s
+  start_interval: 5s
+
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:17.0.2-rootless
+    container_name: forgejo
+    restart: unless-stopped
+    networks:
+      - private
+    # Repos, SQLite database and app.ini all live in /var/lib/gitea. The
+    # tank/forgejo dataset must exist (owned by 1000:1000) before the first
+    # deploy, or Docker creates a root-owned plain directory here instead.
+    # Duplicacy already backs up /mnt/tank.
+    volumes:
+      - /mnt/tank/forgejo:/var/lib/gitea
+    environment:
+      # Read by the image on every start and written into app.ini.
+      - FORGEJO__server__DOMAIN=forgejo.intimidator.ts.rooday.com
+      - FORGEJO__server__ROOT_URL=https://forgejo.intimidator.ts.rooday.com/
+      # Clone over HTTPS through traefik-ts; no SSH server.
+      - FORGEJO__server__DISABLE_SSH=true
+      - FORGEJO__server__START_SSH_SERVER=false
+      - FORGEJO__database__DB_TYPE=sqlite3
+      # No install wizard; the admin user is created with the CLI.
+      - FORGEJO__security__INSTALL_LOCK=true
+      - FORGEJO__service__DISABLE_REGISTRATION=true
+      - FORGEJO__service__REQUIRE_SIGNIN_VIEW=true
+      # Mirrors only, and no runner to run workflows.
+      - FORGEJO__actions__ENABLED=false
+      # How often each mirror fetches from GitHub (per-repo setting's default).
+      - FORGEJO__mirror__DEFAULT_INTERVAL=4h
+      - TZ=America/Los_Angeles
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/api/healthz"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.forgejo.rule=Host(`forgejo.intimidator.ts.rooday.com`)
+      - traefik.http.services.forgejo.loadbalancer.server.port=3000
+      - traefik.http.routers.forgejo.entrypoints=websecure
+      - traefik.http.routers.forgejo.tls.certresolver=cloudflare
+      - autoheal=true
+
+  # Adds a Forgejo mirror for each new GitHub repo, every 6 hours. Forgejo
+  # keeps existing mirrors in sync on its own. Idles until both tokens are set.
+  forgejo-mirror:
+    image: python:3.15.2-alpine
+    container_name: forgejo-mirror
+    restart: unless-stopped
+    networks:
+      - private
+    depends_on:
+      - forgejo
+    user: 1000:1000
+    init: true
+    command: ["python", "-u", "/github-mirror.py"]
+    volumes:
+      # Compose doesn't notice edits to this; restart forgejo-mirror after one.
+      - ./forgejo/github-mirror.py:/github-mirror.py:ro
+    environment:
+      - GITHUB_TOKEN=${FORGEJO_MIRROR_GITHUB_TOKEN:-}
+      - FORGEJO_TOKEN=${FORGEJO_MIRROR_FORGEJO_TOKEN:-}
+      - FORGEJO_URL=http://forgejo:3000
+      - SYNC_INTERVAL=21600
+    # No healthcheck: a sync loop with nothing to probe. Failures are in its logs.
+    labels:
+      - traefik.enable=false
