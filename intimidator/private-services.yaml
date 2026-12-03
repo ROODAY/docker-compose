@@ -177,7 +177,7 @@ services:
       - traefik.http.routers.sonarr.tls.certresolver=cloudflare
       - autoheal=true
   lidarr:
-    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls50
+    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls51
     container_name: lidarr
     networks:
       - private
