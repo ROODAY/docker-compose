@@ -106,7 +106,7 @@ services:
       - traefik.http.middlewares.sslheader.headers.customrequestheaders.X-Forwarded-Proto = https
       - autoheal=true
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls170
+    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls171
     container_name: prowlarr
     networks:
       - private
