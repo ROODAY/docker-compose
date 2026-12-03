@@ -533,6 +533,11 @@ services:
       - TZ=America/Los_Angeles
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/ersatztv:/config
+      # Guide templates that point poster URLs at the public route below.
+      # Single files, not the folder: ErsatzTV writes its defaults there.
+      # Compose doesn't notice edits to these; restart ersatztv after one.
+      - ./ersatztv/episode.sbntxt:/config/templates/channel-guide/episode.sbntxt:ro
+      - ./ersatztv/movie.sbntxt:/config/templates/channel-guide/movie.sbntxt:ro
       # Same path as in the plex container, so ErsatzTV reads Plex's files
       # straight from disk with no path replacement.
       - /mnt/storage/media:/data/media:ro
@@ -563,9 +568,12 @@ services:
       # https logos on a public address. Set each channel's External Logo URL
       # to https://ersatztv.intimidator.rooday.com/iptv/logos/gen?text=<channel name>.
       # Not uploaded logos: saving an External Logo URL drops the upload.
+      # Also show posters: Plex's image resizer (home page "On Now") only
+      # fetches public URLs, and ersatztv/*.sbntxt points the guide here.
+      # These are posters from the Plex library, looked up by item number.
       # traefik.docker.network=private (above) keeps the UI off the public
       # proxy, so this service names its backend by URL on the public network.
-      - traefik.http.routers.ersatztv-logos.rule=Host(`ersatztv.intimidator.rooday.com`) && Path(`/iptv/logos/gen`)
+      - traefik.http.routers.ersatztv-logos.rule=Host(`ersatztv.intimidator.rooday.com`) && (Path(`/iptv/logos/gen`) || PathRegexp(`^/iptv/artwork/(posters|thumbnails)/plex/[0-9]+$$`))
       - traefik.http.routers.ersatztv-logos.service=ersatztv-logos
       - traefik.http.services.ersatztv-logos.loadbalancer.server.url=http://ersatztv:8409
       - traefik.http.routers.ersatztv-logos.entrypoints=websecure
