@@ -136,7 +136,7 @@
         "ghcr.io/recyclarr/recyclarr", "kometateam/kometa", "ghcr.io/cleanuparr/cleanuparr",
         "ghcr.io/flaresolverr/flaresolverr", "nicolargo/glances", "ghcr.io/analogj/scrutiny",
         "timothyjmiller/cloudflare-ddns", "ghcr.io/journeydocker/plex-auto-languages", "thomst08/requestrr",
-        "ghcr.io/chrisae9/synclounge", "curlimages/curl",
+        "ghcr.io/chrisae9/synclounge", "curlimages/curl", "python",
         "bsyed/troddit", "imjacobclark/cors-container"
       ],
       "matchUpdateTypes": ["minor", "patch", "digest"],
@@ -154,7 +154,7 @@
         "docker.io/library/redis", "docker.io/actualbudget/actual-server",
         "vabene1111/recipes", "ghcr.io/gramps-project/grampsweb", "ghost",
         "ghcr.io/immich-app/immich-server", "ghcr.io/immich-app/immich-machine-learning",
-        "mysql", "docker.io/library/mysql"
+        "mysql", "docker.io/library/mysql", "codeberg.org/forgejo/forgejo"
       ],
       "matchUpdateTypes": ["patch"],
       "automerge": true,

@@ -5,3 +5,4 @@ include:
   - monitoring.yaml
   - immich.yaml
   - gramps.yaml
+  - forgejo.yaml
