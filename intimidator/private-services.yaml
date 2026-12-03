@@ -554,7 +554,19 @@ services:
       - traefik.enable=true
       - traefik.docker.network=private
       - traefik.http.routers.ersatztv.rule=Host(`ersatztv.intimidator.ts.rooday.com`)
+      - traefik.http.routers.ersatztv.service=ersatztv
       - traefik.http.services.ersatztv.loadbalancer.server.port=8409
       - traefik.http.routers.ersatztv.entrypoints=websecure
       - traefik.http.routers.ersatztv.tls.certresolver=cloudflare
+      # Channel logos on the public proxy, and nothing else. Plex's guide loads
+      # each XMLTV logo URL in the viewer's browser or app, which only shows
+      # https logos on a public address. Set each channel's External Logo URL
+      # to https://ersatztv.intimidator.rooday.com/iptv/logos/<file>.jpg.
+      # traefik.docker.network=private (above) keeps the UI off the public
+      # proxy, so this service names its backend by URL on the public network.
+      - traefik.http.routers.ersatztv-logos.rule=Host(`ersatztv.intimidator.rooday.com`) && PathRegexp(`^/iptv/logos/[0-9A-F]{32}\.(jpg|png)$$`)
+      - traefik.http.routers.ersatztv-logos.service=ersatztv-logos
+      - traefik.http.services.ersatztv-logos.loadbalancer.server.url=http://ersatztv:8409
+      - traefik.http.routers.ersatztv-logos.entrypoints=websecure
+      - traefik.http.routers.ersatztv-logos.tls.certresolver=cloudflare
       - autoheal=true
