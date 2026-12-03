@@ -323,7 +323,7 @@ services:
       - traefik.http.routers.ersatztv-logos.tls.certresolver=cloudflare
       - autoheal=true
   legitifiarr:
-    image: ghcr.io/rooday/legitifiarr:0.1.2
+    image: ghcr.io/rooday/legitifiarr:0.1.3
     container_name: legitifiarr
     restart: unless-stopped
     networks:
