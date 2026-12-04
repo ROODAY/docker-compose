@@ -340,6 +340,14 @@ services:
       - ./data/legitifiarr:/config
     environment:
       - TZ=America/New_York # the price refresh and library sync crons use it
+      # Tailscale here is userspace, so tailnet hosts (*.ts.rooday.com) are only
+      # reachable through tailscaled's outbound proxy (see network-infra.yaml).
+      # Node's fetch uses these env vars only with NODE_USE_ENV_PROXY=1.
+      - NODE_USE_ENV_PROXY=1
+      - HTTPS_PROXY=http://127.0.0.1:1055
+      - HTTP_PROXY=http://127.0.0.1:1055
+      # This host's sonarr and radarr, and loopback, are dialled directly.
+      - NO_PROXY=localhost,127.0.0.1,sonarr,radarr
     logging:
       driver: json-file
       options:

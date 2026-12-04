@@ -44,6 +44,11 @@ services:
       # tell whether they are still in tailscale's live namespace.
       - TS_ENABLE_HEALTH_CHECK=true
       - TS_LOCAL_ADDR_PORT=127.0.0.1:9002
+      # tailscaled runs in userspace mode (no tailscale0 interface), so other
+      # processes in this namespace cannot dial tailnet addresses directly. This
+      # loopback HTTP proxy dials for them (legitifiarr uses it for other hosts'
+      # *arrs). Loopback only: just containers sharing this namespace see it.
+      - TS_OUTBOUND_HTTP_PROXY_LISTEN=127.0.0.1:1055
     volumes:
       - ./data/tailscale:/var/lib/tailscale
     devices:
