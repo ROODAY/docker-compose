@@ -1,0 +1,80 @@
+# Fluxer: a self-hosted Discord-style chat (text, voice, video) at
+# fluxer.rooday.com. Setup and manual steps are in fluxer/README.md.
+services:
+  fluxer:
+    # One container runs everything: web app, API, gateway, PostgreSQL,
+    # search and the LiveKit voice server. Docs: https://docs.fluxer.com/operator/
+    image: ghcr.io/fluxerapp/fluxer:2026.1204.133614
+    container_name: fluxer
+    restart: unless-stopped
+    # PostgreSQL inside needs up to ~2 minutes to shut down cleanly; Docker's
+    # default 10 s would kill it mid-shutdown. Never `docker rm -f` this.
+    stop_grace_period: 130s
+    networks:
+      - public
+    # Database, uploads, search index, keys, and nightly backups (backups/).
+    # Must exist owned by 65532:65532 (the image's user) before the first
+    # start. Duplicacy already backs up /mnt/docker; restore from the
+    # consistent archives in backups/, not the live database files.
+    volumes:
+      - ${BASE_DOCKER_VOLUME_PATH}/fluxer:/var/lib/fluxer
+    # Voice and video media goes straight to the host, never through traefik.
+    # Not LiveKit's 7881/7882: Harmony's LiveKit already has those forwarded.
+    # Host and container ports must match, since LiveKit advertises its own
+    # listening port to clients.
+    ports:
+      - 7883:7883
+      - 7884:7884/udp
+    environment:
+      - FLUXER_INSTALL_METHOD=compose
+      - FLUXER_DOMAIN=fluxer.rooday.com
+      # The public traefik terminates TLS and forwards to http://fluxer:8080.
+      - FLUXER_EDGE_MODE=proxy
+      # Trust X-Forwarded-For from Docker's private ranges (traefik's address
+      # on the public network changes between restarts).
+      - FLUXER_EDGE_TRUSTED_PROXIES=private_ranges
+      - FLUXER_LIVEKIT_TCP_PORT=7883
+      - FLUXER_LIVEKIT_UDP_PORT=7884
+      # No FLUXER_LIVEKIT_NODE_IP: the public IP is dynamic, so LiveKit finds
+      # it over STUN at startup and fluxer-ip-watch restarts it on a change.
+      - FLUXER_BACKUP_SCHEDULE=daily
+      - FLUXER_BACKUP_KEEP=7
+      # 01:00 local, ahead of duplicacy at 02:00.
+      - FLUXER_BACKUP_HOUR=1
+      - TZ=America/Los_Angeles
+    # The image ships its own healthcheck (`fluxerd health`).
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fluxer.rule=Host(`fluxer.rooday.com`)
+      - traefik.http.services.fluxer.loadbalancer.server.port=8080
+      - traefik.http.routers.fluxer.entrypoints=websecure
+      - traefik.http.routers.fluxer.tls.certresolver=cloudflare
+      - autoheal=true
+
+  # LiveKit learns the public IP once, at startup, and keeps advertising it.
+  # When the ISP changes the IP, calls connect but carry no audio until Fluxer
+  # restarts. This checks the IP every 5 minutes and restarts Fluxer (through
+  # socket-proxy, which honours the 130 s stop timeout) when it changes.
+  fluxer-ip-watch:
+    image: curlimages/curl:8.23.0
+    container_name: fluxer-ip-watch
+    restart: unless-stopped
+    networks:
+      # public to look up the IP; socket-proxy has no route out.
+      - public
+      - socket-proxy
+    depends_on:
+      - fluxer
+      - socket-proxy
+    init: true
+    entrypoint: ["sh", "/ip-watch.sh"]
+    volumes:
+      # Compose doesn't notice edits to this; restart fluxer-ip-watch after one.
+      - ./fluxer/ip-watch.sh:/ip-watch.sh:ro
+    environment:
+      - TARGET_CONTAINER=fluxer
+      - CHECK_INTERVAL=300
+    # No healthcheck: a polling loop with nothing to probe. Changes and
+    # failures are in its logs.
+    labels:
+      - traefik.enable=false

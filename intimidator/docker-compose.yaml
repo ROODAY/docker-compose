@@ -6,3 +6,4 @@ include:
   - immich.yaml
   - gramps.yaml
   - forgejo.yaml
+  - fluxer.yaml
