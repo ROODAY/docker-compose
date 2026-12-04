@@ -115,7 +115,7 @@ services:
       - autoheal=true
 
   tailscale:
-    image: tailscale/tailscale:v1.106.3
+    image: tailscale/tailscale:v1.106.4
     container_name: tailscale
     hostname: proxy-west
     restart: unless-stopped
