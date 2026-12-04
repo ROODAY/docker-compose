@@ -323,13 +323,19 @@ services:
       - traefik.http.routers.ersatztv-logos.tls.certresolver=cloudflare
       - autoheal=true
   legitifiarr:
-    image: ghcr.io/rooday/legitifiarr:0.1.3
+    image: ghcr.io/rooday/legitifiarr:0.1.4
     container_name: legitifiarr
     restart: unless-stopped
-    networks:
-      - private
-    # No ports: tailnet only, through traefik-ts. It reaches sonarr and radarr
-    # on the private network as http://sonarr:8989 and http://radarr:7878.
+    # In tailscale's network namespace so it can reach Sonarr and Radarr on other
+    # tailnet hosts (https://radarr.intimidator.ts.rooday.com). It still reaches
+    # this host's as http://sonarr:8989 and http://radarr:7878, since tailscale
+    # is on the private network. Shares the namespace, so it must be recreated
+    # with tailscale.
+    network_mode: service:tailscale
+    depends_on:
+      tailscale:
+        condition: service_started
+        restart: true
     volumes:
       - ./data/legitifiarr:/config
     environment:
@@ -338,12 +344,18 @@ services:
       driver: json-file
       options:
         max-size: 10m
-    # Healthcheck is built into the image: it probes /ping, which answers
-    # without credentials even when the app's own login is on.
+    # The app's /ping (answers without credentials even when its login is on),
+    # plus tailscale's health server on :9002. That server answers only inside
+    # tailscale's live namespace, so this fails if tailscale restarted without
+    # legitifiarr, and autoheal recreates it.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "Promise.all([fetch('http://127.0.0.1:9393/ping').then(r=>{if(!r.ok)throw r.status}),fetch('http://127.0.0.1:9002/healthz')]).then(()=>process.exit(0),()=>process.exit(1))"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.legitifiarr.rule=Host(`legitifiarr.engager.ts.rooday.com`)
-      - traefik.http.services.legitifiarr.loadbalancer.server.port=9393
+      # traefik-ts shares this namespace, so it reaches the app on loopback.
+      - traefik.http.services.legitifiarr.loadbalancer.server.url=http://127.0.0.1:9393
       - traefik.http.routers.legitifiarr.entrypoints=websecure
       - traefik.http.routers.legitifiarr.tls.certresolver=cloudflare
       - autoheal=true
