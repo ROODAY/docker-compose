@@ -323,7 +323,7 @@ services:
       - traefik.http.routers.ersatztv-logos.tls.certresolver=cloudflare
       - autoheal=true
   legitifiarr:
-    image: ghcr.io/rooday/legitifiarr:0.1.4
+    image: ghcr.io/rooday/legitifiarr:0.1.5
     container_name: legitifiarr
     restart: unless-stopped
     # In tailscale's network namespace so it can reach Sonarr and Radarr on other
