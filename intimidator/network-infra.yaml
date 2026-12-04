@@ -44,8 +44,14 @@ services:
       # tell whether they are still in tailscale's live namespace.
       - TS_ENABLE_HEALTH_CHECK=true
       - TS_LOCAL_ADDR_PORT=127.0.0.1:9002
+      # SSH to the host over the tailnet: port 22 on this node is forwarded to
+      # the host's own sshd (see tailscale/serve.json), so the router doesn't
+      # need to forward 22 from the internet. Reload is automatic on edits.
+      - TS_SERVE_CONFIG=/serve/serve.json
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/tailscale:/var/lib/tailscale
+      # A folder, not the file: containerboot watches the folder for changes.
+      - ./tailscale:/serve:ro
     devices:
       - /dev/net/tun:/dev/net/tun
     cap_add:
