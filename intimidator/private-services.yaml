@@ -276,7 +276,7 @@ services:
       - traefik.http.routers.scrutiny.tls.certresolver=cloudflare
       - autoheal=true
   glances:
-    image: nicolargo/glances:4.5.9
+    image: nicolargo/glances:5.0.0
     restart: unless-stopped
     container_name: glances
     networks:
