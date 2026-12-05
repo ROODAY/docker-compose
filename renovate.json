@@ -61,6 +61,12 @@
       "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?$"
     },
     {
+      "description": "Prio web tags are YYYY.MM.DD-<shortsha>, ordered by date; two builds on one day compare equal.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/prio-app/prio-web"],
+      "versioning": "regex:^(?<major>\\d{4})\\.(?<minor>\\d{2})\\.(?<patch>\\d{2})-[0-9a-f]+$"
+    },
+    {
       "description": "Upstream publishes only :latest for these (autoheal's last semver tag predates its plain-HTTP socket support); the digest pin makes updates reviewable in git.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["imjacobclark/cors-container", "bsyed/troddit", "willfarrell/autoheal"],
@@ -137,7 +143,7 @@
         "ghcr.io/flaresolverr/flaresolverr", "nicolargo/glances", "ghcr.io/analogj/scrutiny",
         "timothyjmiller/cloudflare-ddns", "ghcr.io/journeydocker/plex-auto-languages", "thomst08/requestrr",
         "ghcr.io/chrisae9/synclounge", "curlimages/curl", "python",
-        "bsyed/troddit", "imjacobclark/cors-container"
+        "bsyed/troddit", "imjacobclark/cors-container", "ghcr.io/prio-app/prio-web"
       ],
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "automerge": true,
@@ -154,7 +160,8 @@
         "docker.io/library/redis", "docker.io/actualbudget/actual-server",
         "vabene1111/recipes", "ghcr.io/gramps-project/grampsweb", "ghost",
         "ghcr.io/immich-app/immich-server", "ghcr.io/immich-app/immich-machine-learning",
-        "mysql", "docker.io/library/mysql", "codeberg.org/forgejo/forgejo"
+        "mysql", "docker.io/library/mysql", "codeberg.org/forgejo/forgejo",
+        "ghcr.io/gothenburgbitfactory/taskchampion-sync-server"
       ],
       "matchUpdateTypes": ["patch"],
       "automerge": true,
