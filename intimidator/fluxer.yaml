@@ -4,7 +4,7 @@ services:
   fluxer:
     # One container runs everything: web app, API, gateway, PostgreSQL,
     # search and the LiveKit voice server. Docs: https://docs.fluxer.com/operator/
-    image: ghcr.io/fluxerapp/fluxer:2026.1204.133614
+    image: ghcr.io/fluxerapp/fluxer:2026.1206.153645
     container_name: fluxer
     restart: unless-stopped
     # PostgreSQL inside needs up to ~2 minutes to shut down cleanly; Docker's
