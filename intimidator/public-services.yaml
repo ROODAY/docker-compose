@@ -66,7 +66,7 @@ services:
   # over the docker network, engager's by its public URL); Tautulli servers and
   # API keys are set in the /admin page and stored in config.json, not here.
   wrapperr:
-    image: ghcr.io/aunefyren/wrapperr:v3.3.1
+    image: ghcr.io/aunefyren/wrapperr:v3.4.0
     container_name: wrapperr
     networks:
       - public
