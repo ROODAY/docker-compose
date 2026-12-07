@@ -45,6 +45,7 @@ services:
     # The image ships its own healthcheck (`fluxerd health`).
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.fluxer.rule=Host(`fluxer.rooday.com`)
       - traefik.http.services.fluxer.loadbalancer.server.port=8080
       - traefik.http.routers.fluxer.entrypoints=websecure

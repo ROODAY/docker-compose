@@ -35,6 +35,7 @@ services:
       start_period: 120s
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.plex.rule=Host(`plex.intimidator.rooday.com`)
       - traefik.http.services.plex.loadbalancer.server.port=32400
       - traefik.http.routers.plex.entrypoints=websecure
@@ -57,6 +58,7 @@ services:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8181/status"]
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.tautulli.rule=Host(`tautulli.intimidator.rooday.com`)
       - traefik.http.services.tautulli.loadbalancer.server.port=8181
       - traefik.http.routers.tautulli.entrypoints=websecure
@@ -84,6 +86,7 @@ services:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8282/"]
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.wrapperr.rule=Host(`wrapperr.intimidator.rooday.com`)
       - traefik.http.services.wrapperr.loadbalancer.server.port=8282
       - traefik.http.routers.wrapperr.entrypoints=websecure
@@ -104,6 +107,7 @@ services:
     restart: unless-stopped
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.synclounge.rule=Host(`synclounge.rooday.com`)
       - traefik.http.services.synclounge.loadbalancer.server.port=8088
       - traefik.http.routers.synclounge.entrypoints=websecure
@@ -128,6 +132,7 @@ services:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/4545"]
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.requestrr.rule=Host(`requestrr.intimidator.rooday.com`)
       - traefik.http.services.requestrr.loadbalancer.server.port=4545
       - traefik.http.routers.requestrr.entrypoints=websecure
@@ -152,6 +157,7 @@ services:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/"]
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.librespeed.rule=Host(`librespeed.intimidator.rooday.com`)
       - traefik.http.services.librespeed.loadbalancer.server.port=80
       - traefik.http.routers.librespeed.entrypoints=websecure
@@ -175,6 +181,7 @@ services:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:3000/"]
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.troddit.rule=Host(`troddit.rooday.com`)
       - traefik.http.services.troddit.loadbalancer.server.port=3000
       - traefik.http.routers.troddit.entrypoints=websecure
@@ -213,6 +220,7 @@ services:
       start_period: 300s
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.tandoor.rule=Host(`tandoor.rooday.com`)
       - traefik.http.services.tandoor.loadbalancer.server.port=80
       - traefik.http.routers.tandoor.entrypoints=websecure
@@ -252,6 +260,7 @@ services:
       start_period: 180s
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.ghost.rule=Host(`blog.rooday.com`)
       - traefik.http.services.ghost.loadbalancer.server.port=2368
       - traefik.http.routers.ghost.entrypoints=websecure
@@ -299,6 +308,7 @@ services:
       start_period: 300s
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.calibre-web.rule=Host(`calibre.intimidator.rooday.com`)
       - traefik.http.services.calibre-web.loadbalancer.server.port=8083
       - traefik.http.routers.calibre-web.entrypoints=websecure

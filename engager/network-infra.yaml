@@ -20,6 +20,11 @@ networks:
     name: socket-proxy
     driver: bridge
     internal: true
+  # Only traefik and traefik-socket-proxy. internal: no route out of the host.
+  traefik-socket:
+    name: traefik-socket
+    driver: bridge
+    internal: true
 services:
   tailscale:
     image: tailscale/tailscale:v1.106.4
@@ -147,10 +152,12 @@ services:
     restart: unless-stopped
     networks:
       - public
+      - traefik-socket
+    depends_on:
+      - traefik-socket-proxy
     volumes:
       - ./data/traefik/letsencrypt:/letsencrypt
       - ./data/traefik/dynamic.yml:/dynamic.yml:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - /etc/timezone:/etc/timezone:ro
       - /etc/localtime:/etc/localtime:ro
     ports:
@@ -163,10 +170,17 @@ services:
       - --accesslog=true
       - --api
       - --providers.docker=true
+      # Read-only Docker API through traefik-socket-proxy, not the raw socket:
+      # this proxy faces the internet, and the raw socket is root on the host.
+      - --providers.docker.endpoint=tcp://traefik-socket-proxy:2375
       # This proxy only has a route to the `public` network.
       - --providers.docker.network=public
       # Only route containers that opt in with traefik.enable=true.
       - --providers.docker.exposedbydefault=false
+      # ...and are labelled exposure=public. traefik.enable=true alone is not
+      # enough: traefik-ts routes use it too, and this proxy would serve them
+      # to anyone who sends their *.ts hostname to the public IP.
+      - --providers.docker.constraints=Label(`exposure`,`public`)
       - --providers.file.filename=/dynamic.yml
       - --entrypoints.web.address=:80
       - --entrypoints.web.http.redirections.entryPoint.to=websecure
@@ -189,12 +203,28 @@ services:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8082/ping"]
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.traefik.rule=Host(`traefik.engager.rooday.com`)
       - traefik.http.routers.traefik.service=api@internal
       - traefik.http.routers.traefik.entrypoints=websecure
       - traefik.http.routers.traefik.tls.certresolver=cloudflare
       - traefik.http.routers.traefik.middlewares=myauth
       - traefik.http.middlewares.myauth.basicauth.users=${TRAEFIK_BASIC_AUTH}
+      # ErsatzTV channel logos and posters, and nothing else. Defined here, not
+      # on ersatztv: that container is not exposure=public, so its UI stays on
+      # traefik-ts. Plex's guide loads each XMLTV logo URL in the viewer's
+      # browser or app, which only shows https logos on a public address. Set
+      # each channel's External Logo URL to
+      # https://ersatztv.engager.rooday.com/iptv/logos/gen?text=<channel name>.
+      # Not uploaded logos: saving an External Logo URL drops the upload.
+      # Posters too: Plex's image resizer (home page "On Now") only fetches
+      # public URLs, and ersatztv/*.sbntxt points the guide here. These are
+      # posters from the Plex library, looked up by item number.
+      - traefik.http.routers.ersatztv-logos.rule=Host(`ersatztv.engager.rooday.com`) && (Path(`/iptv/logos/gen`) || PathRegexp(`^/iptv/artwork/(posters|thumbnails)/plex/[0-9]+$$`))
+      - traefik.http.routers.ersatztv-logos.service=ersatztv-logos
+      - traefik.http.services.ersatztv-logos.loadbalancer.server.url=http://ersatztv:8409
+      - traefik.http.routers.ersatztv-logos.entrypoints=websecure
+      - traefik.http.routers.ersatztv-logos.tls.certresolver=cloudflare
       - autoheal=true
   cloudflare-ddns:
     image: timothyjmiller/cloudflare-ddns:2.3.1
@@ -224,6 +254,28 @@ services:
       - CONTAINERS=1
       - ALLOW_RESTARTS=1
       - EVENTS=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    labels:
+      - traefik.enable=false
+  # The Docker API for the public traefik, read-only: list and inspect
+  # containers, and follow events. POST is off, so every write is refused.
+  # A separate proxy from socket-proxy, which also allows restarts.
+  traefik-socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    container_name: traefik-socket-proxy
+    restart: unless-stopped
+    networks:
+      - traefik-socket
+    environment:
+      - CONTAINERS=1
+      - EVENTS=1
+      - VERSION=1
+      - PING=1
+      - POST=0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     read_only: true

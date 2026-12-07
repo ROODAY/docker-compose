@@ -34,6 +34,7 @@ services:
       disable: false
     labels:
       - traefik.enable=true
+      - exposure=public
       - traefik.http.routers.immich.rule=Host(`immich.rooday.com`)
       - traefik.http.services.immich.loadbalancer.server.port=2283
       - traefik.http.routers.immich.entrypoints=websecure

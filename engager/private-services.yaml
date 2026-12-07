@@ -306,21 +306,9 @@ services:
       - traefik.http.services.ersatztv.loadbalancer.server.port=8409
       - traefik.http.routers.ersatztv.entrypoints=websecure
       - traefik.http.routers.ersatztv.tls.certresolver=cloudflare
-      # Channel logos on the public proxy, and nothing else. Plex's guide loads
-      # each XMLTV logo URL in the viewer's browser or app, which only shows
-      # https logos on a public address. Set each channel's External Logo URL
-      # to https://ersatztv.engager.rooday.com/iptv/logos/gen?text=<channel name>.
-      # Not uploaded logos: saving an External Logo URL drops the upload.
-      # Also show posters: Plex's image resizer (home page "On Now") only
-      # fetches public URLs, and ersatztv/*.sbntxt points the guide here.
-      # These are posters from the Plex library, looked up by item number.
-      # traefik.docker.network=private (above) keeps the UI off the public
-      # proxy, so this service names its backend by URL on the public network.
-      - traefik.http.routers.ersatztv-logos.rule=Host(`ersatztv.engager.rooday.com`) && (Path(`/iptv/logos/gen`) || PathRegexp(`^/iptv/artwork/(posters|thumbnails)/plex/[0-9]+$$`))
-      - traefik.http.routers.ersatztv-logos.service=ersatztv-logos
-      - traefik.http.services.ersatztv-logos.loadbalancer.server.url=http://ersatztv:8409
-      - traefik.http.routers.ersatztv-logos.entrypoints=websecure
-      - traefik.http.routers.ersatztv-logos.tls.certresolver=cloudflare
+      # No exposure=public, so the public proxy ignores these labels. Its
+      # logos-and-posters route to this container is on the traefik service
+      # in network-infra.yaml.
       - autoheal=true
   legitifiarr:
     image: ghcr.io/rooday/legitifiarr:0.1.5
