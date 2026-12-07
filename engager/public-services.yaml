@@ -10,7 +10,7 @@ x-healthcheck: &healthcheck
 
 services:
   plex:
-    image: lscr.io/linuxserver/plex:1.43.6.11212-fa660d0cd-ls336
+    image: lscr.io/linuxserver/plex:1.43.6.11212-fa660d0cd-ls337
     container_name: plex
     networks:
       - public
