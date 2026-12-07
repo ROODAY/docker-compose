@@ -1,0 +1,66 @@
+# Prio: a self-hosted Google Tasks clone at prio.rooday.com (tailnet-only,
+# through traefik-ts). prio-sync is the TaskChampion sync server the apps talk
+# to under /sync; prio-web is the web app at everything else on the host.
+# Healthcheck timing for this file's services. start_interval polls every 5 s
+# during start_period, so a fresh container reports healthy within seconds.
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s
+  start_interval: 5s
+
+services:
+  prio-sync:
+    # Official SQLite image, one tag per release. Listens on 8080 and has no TLS.
+    image: ghcr.io/gothenburgbitfactory/taskchampion-sync-server:0.7.1
+    container_name: prio-sync
+    restart: unless-stopped
+    networks:
+      - private
+    # The entrypoint creates and chowns the data dir, then drops from root to
+    # its own user (uid 1092), so the host folder needs no preparation.
+    # Duplicacy already backs up /mnt/docker.
+    volumes:
+      - ${BASE_DOCKER_VOLUME_PATH}/prio-sync:/var/lib/taskchampion-sync-server/data
+    environment:
+      # Only this client may sync (the server takes it as CLIENT_ID or
+      # --allow-client-id). Empty would allow anyone, so refuse to start unset.
+      - CLIENT_ID=${PRIO_CLIENT_ID:?set PRIO_CLIENT_ID in intimidator/.env}
+      - RUST_LOG=info
+    # GET / answers 200; wget is busybox's, from the Alpine base image.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.prio-sync.rule=Host(`prio.rooday.com`) && PathPrefix(`/sync`)
+      # Above prio-web so /sync never falls through to the web app.
+      - traefik.http.routers.prio-sync.priority=200
+      - traefik.http.middlewares.prio-sync-strip.stripprefix.prefixes=/sync
+      - traefik.http.routers.prio-sync.middlewares=prio-sync-strip
+      - traefik.http.services.prio-sync.loadbalancer.server.port=8080
+      - traefik.http.routers.prio-sync.entrypoints=websecure
+      - traefik.http.routers.prio-sync.tls.certresolver=cloudflare
+      - autoheal=true
+
+  prio-web:
+    # Tags are YYYY.MM.DD-<shortsha> (UTC commit date and Prio's main commit),
+    # from https://github.com/Prio-App/prio/pkgs/container/prio-web. Renovate
+    # bumps it.
+    image: ghcr.io/prio-app/prio-web:2026.12.07-788d5a5
+    container_name: prio-web
+    restart: unless-stopped
+    networks:
+      - private
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.prio-web.rule=Host(`prio.rooday.com`)
+      - traefik.http.routers.prio-web.priority=100
+      - traefik.http.services.prio-web.loadbalancer.server.port=8080
+      - traefik.http.routers.prio-web.entrypoints=websecure
+      - traefik.http.routers.prio-web.tls.certresolver=cloudflare
+      - autoheal=true
