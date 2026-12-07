@@ -45,10 +45,10 @@ services:
       - autoheal=true
 
   prio-web:
-    # Tags are YYYY.MM.DD-<shortsha> (UTC commit date and Prio's main commit),
-    # from https://github.com/Prio-App/prio/pkgs/container/prio-web. Renovate
-    # bumps it.
-    image: ghcr.io/prio-app/prio-web:2026.12.07-788d5a5
+    # Semver release tags (X.Y.Z) of https://github.com/ROODAY/prio, published
+    # to https://github.com/users/ROODAY/packages/container/package/prio-web.
+    # Renovate bumps it.
+    image: ghcr.io/rooday/prio-web:0.3.0
     container_name: prio-web
     restart: unless-stopped
     networks:
