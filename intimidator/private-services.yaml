@@ -275,29 +275,6 @@ services:
       - traefik.http.routers.scrutiny.entrypoints=websecure
       - traefik.http.routers.scrutiny.tls.certresolver=cloudflare
       - autoheal=true
-  glances:
-    image: nicolargo/glances:5.0.0
-    restart: unless-stopped
-    container_name: glances
-    networks:
-      - private
-    pid: host
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      # Uncomment the below line if you want glances to display host OS detail instead of container's
-      - /etc/os-release:/etc/os-release:ro
-    environment:
-      - "GLANCES_OPT=-w"
-    healthcheck:
-      <<: *healthcheck
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:61208/api/4/status"]
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.glances.rule=Host(`glances.intimidator.ts.rooday.com`)
-      - traefik.http.services.glances.loadbalancer.server.port=61208
-      - traefik.http.routers.glances.entrypoints=websecure
-      - traefik.http.routers.glances.tls.certresolver=cloudflare
-      - autoheal=true
   actual:
     image: docker.io/actualbudget/actual-server:26.12.0
     container_name: actual

@@ -134,7 +134,7 @@
         "lscr.io/linuxserver/librespeed", "lscr.io/linuxserver/calibre", "lscr.io/linuxserver/calibre-web",
         "lscr.io/linuxserver/piper", "lscr.io/linuxserver/plex",
         "ghcr.io/recyclarr/recyclarr", "kometateam/kometa", "ghcr.io/cleanuparr/cleanuparr",
-        "ghcr.io/flaresolverr/flaresolverr", "nicolargo/glances", "ghcr.io/analogj/scrutiny",
+        "ghcr.io/flaresolverr/flaresolverr", "ghcr.io/analogj/scrutiny",
         "timothyjmiller/cloudflare-ddns", "ghcr.io/journeydocker/plex-auto-languages", "thomst08/requestrr",
         "ghcr.io/chrisae9/synclounge", "curlimages/curl", "python",
         "bsyed/troddit", "imjacobclark/cors-container"
@@ -150,7 +150,7 @@
       "matchDatasources": ["docker"],
       "matchFileNames": ["engager/**", "intimidator/**"],
       "matchPackageNames": [
-        "qmcgaw/gluetun", "lscr.io/linuxserver/qbittorrent", "grafana/grafana", "influxdb",
+        "qmcgaw/gluetun", "lscr.io/linuxserver/qbittorrent",
         "docker.io/library/redis", "docker.io/actualbudget/actual-server",
         "vabene1111/recipes", "ghcr.io/gramps-project/grampsweb", "ghost",
         "ghcr.io/immich-app/immich-server", "ghcr.io/immich-app/immich-machine-learning",
