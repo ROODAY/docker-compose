@@ -82,8 +82,7 @@ services:
       - /etc/timezone:/etc/timezone:ro
       - /etc/localtime:/etc/localtime:ro
     environment:
-      - CLOUDFLARE_EMAIL=${TRAEFIK_CLOUDFLARE_EMAIL}
-      - CLOUDFLARE_API_KEY=${TRAEFIK_CLOUDFLARE_API_KEY}
+      - CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN}
       - LEGO_DISABLE_CNAME_SUPPORT=true
     command:
       - --accesslog=true
@@ -158,8 +157,7 @@ services:
       - 80:80
       - 443:443
     environment:
-      - CLOUDFLARE_EMAIL=${TRAEFIK_CLOUDFLARE_EMAIL}
-      - CLOUDFLARE_API_KEY=${TRAEFIK_CLOUDFLARE_API_KEY}
+      - CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN}
       - LEGO_DISABLE_CNAME_SUPPORT=true
     command:
       - --accesslog=true
