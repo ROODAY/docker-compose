@@ -494,7 +494,7 @@ services:
         done
     # No healthcheck: a keep-alive loop with nothing to probe.
   ersatztv:
-    image: ghcr.io/ersatztv/legacy:v26.14.0
+    image: ghcr.io/ersatztv/legacy:v26.15.0
     container_name: ersatztv
     restart: unless-stopped
     # private: traefik-ts serves the UI on the tailnet only (it has no login).
