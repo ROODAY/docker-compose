@@ -92,8 +92,7 @@ services:
       - /etc/timezone:/etc/timezone:ro
       - /etc/localtime:/etc/localtime:ro
     environment:
-      - CLOUDFLARE_EMAIL=${CLOUDFLARE_EMAIL}
-      - CLOUDFLARE_API_KEY=${CLOUDFLARE_API_KEY}
+      - CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN}
     command:
       - --accesslog=true
       - --providers.docker=true
@@ -164,8 +163,7 @@ services:
       - 80:80
       - 443:443
     environment:
-      - CLOUDFLARE_EMAIL=${CLOUDFLARE_EMAIL}
-      - CLOUDFLARE_API_KEY=${CLOUDFLARE_API_KEY}
+      - CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN}
     command:
       - --accesslog=true
       - --api
