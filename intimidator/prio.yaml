@@ -45,12 +45,10 @@ services:
       - autoheal=true
 
   prio-web:
-    # Tags are YYYY.MM.DD-<shortsha>, published to GHCR by Prio's CI. Nothing
-    # is published yet: copy the first tag from
-    # https://github.com/Prio-App/prio/pkgs/container/prio-web and replace
-    # TAG_SET_AFTER_FIRST_PUBLISH. Until then the image pull fails
-    # on purpose, rather than pulling latest.
-    image: ghcr.io/prio-app/prio-web:TAG_SET_AFTER_FIRST_PUBLISH
+    # Tags are YYYY.MM.DD-<shortsha> (UTC commit date and Prio's main commit),
+    # from https://github.com/Prio-App/prio/pkgs/container/prio-web. Renovate
+    # bumps it.
+    image: ghcr.io/prio-app/prio-web:2026.12.07-788d5a5
     container_name: prio-web
     restart: unless-stopped
     networks:
