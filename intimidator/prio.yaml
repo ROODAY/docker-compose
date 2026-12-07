@@ -1,4 +1,4 @@
-# Prio: a self-hosted Google Tasks clone at prio.rooday.com (tailnet-only,
+# Prio: a self-hosted Google Tasks clone at prio.ts.rooday.com (tailnet-only,
 # through traefik-ts). prio-sync is the TaskChampion sync server the apps talk
 # to under /sync; prio-web is the web app at everything else on the host.
 # Healthcheck timing for this file's services. start_interval polls every 5 s
@@ -34,7 +34,7 @@ services:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/"]
     labels:
       - traefik.enable=true
-      - traefik.http.routers.prio-sync.rule=Host(`prio.rooday.com`) && PathPrefix(`/sync`)
+      - traefik.http.routers.prio-sync.rule=Host(`prio.ts.rooday.com`) && PathPrefix(`/sync`)
       # Above prio-web so /sync never falls through to the web app.
       - traefik.http.routers.prio-sync.priority=200
       - traefik.http.middlewares.prio-sync-strip.stripprefix.prefixes=/sync
@@ -58,7 +58,7 @@ services:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
     labels:
       - traefik.enable=true
-      - traefik.http.routers.prio-web.rule=Host(`prio.rooday.com`)
+      - traefik.http.routers.prio-web.rule=Host(`prio.ts.rooday.com`)
       - traefik.http.routers.prio-web.priority=100
       - traefik.http.services.prio-web.loadbalancer.server.port=8080
       - traefik.http.routers.prio-web.entrypoints=websecure
