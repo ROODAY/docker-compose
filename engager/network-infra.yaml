@@ -76,7 +76,7 @@ services:
     labels:
       - traefik.enable=false
   traefik-ts:
-    image: traefik:v3.8.0
+    image: traefik:v3.8.1
     container_name: traefik-ts
     restart: unless-stopped
     network_mode: service:tailscale
@@ -146,7 +146,7 @@ services:
       - traefik.http.services.proxmox.loadbalancer.passhostheader=true
       - autoheal=true
   traefik:
-    image: traefik:v3.8.0
+    image: traefik:v3.8.1
     container_name: traefik
     restart: unless-stopped
     networks:
