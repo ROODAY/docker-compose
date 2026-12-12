@@ -22,8 +22,12 @@ services:
     networks:
       - private
     # The image has no entrypoint that chowns, so the host folder must belong
-    # to this user. Moving from prio-sync (uid 1092), run once on the host:
+    # to this user. Moving from prio-sync (uid 1092), run once on the host,
+    # right after merging, with prio-sync stopped (its entrypoint chowns the
+    # folder back whenever it starts):
+    #   docker stop prio-sync
     #   sudo chown -R 1000:1000 ${BASE_DOCKER_VOLUME_PATH}/prio-sync
+    #   bash intimidator/update-now.sh
     # Same folder as before, so Duplicacy keeps backing it up.
     user: 1000:1000
     volumes:
