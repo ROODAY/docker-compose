@@ -57,7 +57,7 @@ services:
   # restarts. This checks the IP every 5 minutes and restarts Fluxer (through
   # socket-proxy, which honours the 130 s stop timeout) when it changes.
   fluxer-ip-watch:
-    image: curlimages/curl:8.23.0
+    image: curlimages/curl:8.24.0
     container_name: fluxer-ip-watch
     restart: unless-stopped
     networks:
