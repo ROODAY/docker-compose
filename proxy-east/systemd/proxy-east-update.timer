@@ -1,9 +1,9 @@
 [Unit]
-Description=Daily proxy-east deploy
+Description=proxy-east deploy check every 15 minutes
 
 [Timer]
-OnCalendar=*-*-* 09:30:00 UTC
-RandomizedDelaySec=30m
+OnCalendar=*:00/15
+RandomizedDelaySec=2m
 Persistent=true
 AccuracySec=1m
 Unit=proxy-east-update.service

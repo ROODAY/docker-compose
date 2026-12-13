@@ -41,6 +41,19 @@ else
   journal="$(journalctl --no-pager -o short-iso -u "$UNIT" -n "$LINES" 2>&1)"
 fi
 
+# The deploy timer polls every 15 minutes, so a failure that persists (a dirty
+# worktree, an unset variable) would otherwise mail every run. The same error
+# line is mailed again only after REPEAT_AFTER seconds.
+STATE_DIR="${STATE_DIR:-/var/lib/${UNIT%-update.service}-updater}"
+REPEAT_AFTER="${REPEAT_AFTER:-21600}"
+last_mail="$STATE_DIR/last-failure-mail"
+reason="$(grep 'ERROR' <<<"$journal" | tail -n1 | sed -E 's/^.*ERROR: //')"
+if [[ -n "$reason" && -r "$last_mail" && "$(cat "$last_mail")" == "$reason" ]] \
+    && (($(date +%s) - $(stat -c %Y "$last_mail") < REPEAT_AFTER)); then
+  log "same failure as the last email ($reason); not mailing again until ${REPEAT_AFTER}s have passed"
+  exit 0
+fi
+
 if command -v docker >/dev/null; then
   running="$(docker ps -q 2>/dev/null | wc -l)"
   stopped="$(docker ps -a --filter status=created --filter status=exited --filter status=dead \
@@ -61,4 +74,8 @@ fi
   printf 'Not running (one-shot jobs such as kometa or recyclarr exit by design):\n%s\n\n' "${stopped:-(none)}"
   printf 'Last %s lines of the failed run:\n%s\n\n' "$LINES" "$journal"
   printf 'Full log: journalctl -u %s -b\n' "$UNIT"
-} | "$SENDMAIL" -t -f "$envelope"
+} | "$SENDMAIL" -t -f "$envelope" || exit 1
+
+if [[ -n "$reason" ]]; then
+  mkdir -p "$STATE_DIR" && printf '%s\n' "$reason" >"$last_mail"
+fi

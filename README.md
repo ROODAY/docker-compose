@@ -25,8 +25,9 @@ a comment in the compose file says so. Three things act on the result:
 
 ## Updates
 
-Git is the source of truth. Each host runs a daily systemd timer that
-fast-forwards to `main` and runs `docker compose up -d`. Host details live in
+Git is the source of truth. Each host runs a systemd timer every 15 minutes
+that fast-forwards to `main` and, when the host's files or config changed,
+pulls and runs `docker compose up -d`. Host details live in
 `<host>/systemd/README.md`.
 
 [Renovate](https://docs.renovatebot.com/) proposes image updates. It runs as

@@ -6,9 +6,28 @@ REPO_OWNER="${REPO_OWNER:-$(stat -c %U "$PROJECT_DIR")}"
 GIT_URL="${GIT_URL:-https://github.com/ROODAY/docker-compose.git}"
 BRANCH="${BRANCH:-main}"
 LOCK_FILE="${LOCK_FILE:-${RUNTIME_DIRECTORY:-/tmp}/engager-update.lock}"
+STATE_DIR="${STATE_DIR:-/var/lib/engager-updater}"
+# Repo paths this host deploys from; a change anywhere else does not redeploy.
+DEPLOY_PATHS=(engager)
+# A deploy that failed, or whose image pulls did not all succeed, is retried
+# after this long (sooner if anything changes, or via update-now.sh).
+RETRY_AFTER="${RETRY_AFTER:-21600}"
 
 log() { printf '%s %s\n' "$(date -Is)" "$*"; }
 die() { log "ERROR: $*"; exit 1; }
+
+# Heartbeat for the Uptime Kuma push monitor on status.rooday.com, so a timer
+# that stops firing alerts too (failures still email via notify-failure.sh).
+# Optional: set KUMA_PUSH_URL in /etc/default/compose-updater.
+push_up() {
+  local config="${NOTIFY_CONFIG:-/etc/default/compose-updater}"
+  [[ -r "$config" ]] || return 0
+  # shellcheck source=/dev/null
+  . "$config"
+  [[ -n "${KUMA_PUSH_URL:-}" ]] || return 0
+  curl -fsS --max-time 20 --retry 6 --retry-delay 5 --retry-connrefused -G "$KUMA_PUSH_URL" --data-urlencode status=up \
+    --data-urlencode "msg=$1" >/dev/null || log "WARNING: Kuma push failed"
+}
 
 command -v flock >/dev/null || die "flock not found (install util-linux)"
 
@@ -32,6 +51,7 @@ REPO_DIR="$(as_owner git -C "$PROJECT_DIR" rev-parse --show-toplevel)" \
 # (tracked edits, staged edits, or untracked files under engager/).
 status_out="$(as_owner git -C "$REPO_DIR" status --porcelain --untracked-files=all -- engager)" \
   || die "cannot read git status for $REPO_DIR"
+dirty=0
 if [[ -z "$status_out" ]]; then
   PREV="$(as_owner git -C "$REPO_DIR" rev-parse --short HEAD)"
   if as_owner git -C "$REPO_DIR" fetch --quiet "$GIT_URL" "$BRANCH"; then
@@ -51,6 +71,7 @@ if [[ -z "$status_out" ]]; then
 else
   if [[ "${ALLOW_DIRTY:-0}" == "1" ]]; then
     log "WARNING: dirty engager worktree; ALLOW_DIRTY=1 so deploying anyway"
+    dirty=1
   else
     die "dirty engager worktree; commit, discard, or rerun with ALLOW_DIRTY=1"
   fi
@@ -80,8 +101,57 @@ if grep -qi 'variable is not set' <<<"$config_out"; then
   die "compose variables are unset; check $PROJECT_DIR/.env"
 fi
 
-docker compose pull --ignore-pull-failures --quiet \
-  || log "WARNING: one or more image pulls failed; continuing"
+# Skip the deploy when nothing it depends on changed since the last good run,
+# so the timer can poll often without pulling every image each time. The key
+# covers the tracked files under DEPLOY_PATHS (git tree hashes) and the
+# rendered compose config, which also picks up host-local .env edits.
+mkdir -p "$STATE_DIR"
+STATE_FILE="$STATE_DIR/last-deploy"
+tree_hashes="$(as_owner git -C "$REPO_DIR" rev-parse "${DEPLOY_PATHS[@]/#/HEAD:}")" \
+  || die "cannot read the tree hashes of ${DEPLOY_PATHS[*]}"
+key="$(printf '%s\n%s\n' "$tree_hashes" "$config_out" | sha256sum | cut -d' ' -f1)"
+head_short="$(as_owner git -C "$REPO_DIR" rev-parse --short HEAD)"
+
+force=0
+if [[ "${FORCE:-0}" == "1" || -e "$STATE_DIR/force" ]]; then
+  force=1
+  rm -f "$STATE_DIR/force"
+fi
+last_key="$(sed -n 1p "$STATE_FILE" 2>/dev/null || true)"
+last_status="$(sed -n 2p "$STATE_FILE" 2>/dev/null || true)"
+if ((!force && !dirty)) && [[ "$key" == "$last_key" ]]; then
+  if [[ "$last_status" == ok ]]; then
+    log "no changes since the last deploy (at $head_short); nothing to do"
+    push_up "up to date at $head_short"
+    exit 0
+  fi
+  age=$(($(date +%s) - $(stat -c %Y "$STATE_FILE")))
+  if ((age < RETRY_AFTER)); then
+    log "last deploy of this state was '$last_status' ${age}s ago; retrying after ${RETRY_AFTER}s, on a new commit, or via update-now.sh"
+    exit 0
+  fi
+fi
+
+# Record the outcome for the next run's skip check. A dirty deploy is not
+# recorded, so the next clean run redeploys the committed state.
+write_state() {
+  if ((dirty)); then
+    rm -f "$STATE_FILE"
+    return
+  fi
+  printf '%s\n%s\n' "$key" "$1" >"$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE"
+}
+trap 'rc=$?; if ((rc)); then write_state failed; fi' EXIT
+
+# Pull strictly first, so a failed pull is noticed and the deploy retried
+# later instead of being recorded as done; then pull whatever still can be.
+pull_ok=1
+if ! docker compose pull --quiet; then
+  pull_ok=0
+  log "WARNING: one or more image pulls failed; pulling the rest and continuing"
+  docker compose pull --ignore-pull-failures --quiet \
+    || log "WARNING: one or more image pulls failed; continuing"
+fi
 
 # One up for the whole project so Compose honours depends_on/restart ordering.
 # No --wait: kometa and recyclarr exit by design, so --wait would fail every run.
@@ -157,18 +227,12 @@ docker image prune -af >/dev/null
 docker network prune -f >/dev/null
 docker builder prune -af >/dev/null
 
-log "deploy complete"
-
-# Heartbeat for the Uptime Kuma push monitor on status.rooday.com, so a timer
-# that stops firing alerts too (failures still email via notify-failure.sh).
-# Optional: set KUMA_PUSH_URL in /etc/default/compose-updater.
-NOTIFY_CONFIG="${NOTIFY_CONFIG:-/etc/default/compose-updater}"
-if [[ -r "$NOTIFY_CONFIG" ]]; then
-  # shellcheck source=/dev/null
-  . "$NOTIFY_CONFIG"
-  if [[ -n "${KUMA_PUSH_URL:-}" ]]; then
-    msg="deployed $(as_owner git -C "$REPO_DIR" rev-parse --short HEAD)"
-    curl -fsS --max-time 20 --retry 6 --retry-delay 5 --retry-connrefused -G "$KUMA_PUSH_URL" --data-urlencode status=up \
-      --data-urlencode "msg=$msg" >/dev/null || log "WARNING: Kuma push failed"
-  fi
+if ((pull_ok)); then
+  write_state ok
+  log "deploy complete"
+  push_up "deployed $head_short"
+else
+  write_state partial
+  log "deploy complete, but some image pulls failed; retrying in ${RETRY_AFTER}s"
+  push_up "deployed $head_short (some image pulls failed)"
 fi
