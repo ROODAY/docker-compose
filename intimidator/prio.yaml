@@ -1,6 +1,6 @@
 # Prio: a self-hosted Google Tasks clone at prio.ts.rooday.com (tailnet-only,
-# through traefik-ts). prio-sync is the TaskChampion sync server the apps talk
-# to under /sync; prio-web is the web app at everything else on the host.
+# through traefik-ts). prio-server serves accounts and sync under /sync;
+# prio-web is the web app at everything else on the host.
 # Healthcheck timing for this file's services. start_interval polls every 5 s
 # during start_period, so a fresh container reports healthy within seconds.
 x-healthcheck: &healthcheck
@@ -11,44 +11,63 @@ x-healthcheck: &healthcheck
   start_interval: 5s
 
 services:
-  prio-sync:
-    # Official SQLite image, one tag per release. Listens on 8080 and has no TLS.
-    image: ghcr.io/gothenburgbitfactory/taskchampion-sync-server:0.7.1
-    container_name: prio-sync
+  prio-server:
+    # Semver release tags (X.Y.Z) of https://github.com/ROODAY/prio, published
+    # to https://github.com/users/ROODAY/packages/container/package/prio-server.
+    # Accounts and the TaskChampion sync protocol in one process; it reads the
+    # old prio-sync data as is. Listens on 8080 and has no TLS.
+    image: ghcr.io/rooday/prio-server:0.4.0
+    container_name: prio-server
     restart: unless-stopped
     networks:
       - private
-    # The entrypoint creates and chowns the data dir, then drops from root to
-    # its own user (uid 1092), so the host folder needs no preparation.
-    # Duplicacy already backs up /mnt/docker.
+    # The image has no entrypoint that chowns, so the host folder must belong
+    # to this user. Moving from prio-sync (uid 1092), run once on the host,
+    # right after merging, with prio-sync stopped (its entrypoint chowns the
+    # folder back whenever it starts):
+    #   docker stop prio-sync
+    #   sudo cp -a ${BASE_DOCKER_VOLUME_PATH}/prio-sync ${BASE_DOCKER_VOLUME_PATH}/prio-sync.bak-0.3
+    #   sudo chown -R 1000:1000 ${BASE_DOCKER_VOLUME_PATH}/prio-sync
+    #   bash intimidator/update-now.sh
+    # Same folder as before, so Duplicacy keeps backing it up.
+    user: 1000:1000
     volumes:
-      - ${BASE_DOCKER_VOLUME_PATH}/prio-sync:/var/lib/taskchampion-sync-server/data
+      - ${BASE_DOCKER_VOLUME_PATH}/prio-sync:/data
     environment:
-      # Only this client may sync (the server takes it as CLIENT_ID or
-      # --allow-client-id). Empty would allow anyone, so refuse to start unset.
-      - CLIENT_ID=${PRIO_CLIENT_ID:?set PRIO_CLIENT_ID in intimidator/.env}
-      - RUST_LOG=info
-    # GET / answers 200; wget is busybox's, from the Alpine base image.
+      # Where the emailed and printed links (set password, reset) point.
+      - WEB_URL=https://prio.ts.rooday.com
+      # Accounts are made with `prio-server admin create-user`. The old
+      # account's id is PRIO_CLIENT_ID in intimidator/.env (no longer read by
+      # compose; keep it until the account exists). From the repo root:
+      #   docker exec prio-server prio-server admin create-user <email> \
+      #     --client-id "$(sed -n 's/^PRIO_CLIENT_ID=//p' intimidator/.env)" \
+      #     --allow-taskwarrior
+      - SIGNUP=closed
+      # traefik-ts sets X-Forwarded-For, which the rate limits key on.
+      - TRUST_FORWARDED=true
+      - LOG_LEVEL=info
+    # The image is distroless (no shell or wget); the binary checks itself.
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/"]
+      test: ["CMD", "/usr/local/bin/prio-server", "healthcheck"]
     labels:
       - traefik.enable=true
-      - traefik.http.routers.prio-sync.rule=Host(`prio.ts.rooday.com`) && PathPrefix(`/sync`)
+      - traefik.http.routers.prio-server.rule=Host(`prio.ts.rooday.com`) && PathPrefix(`/sync`)
       # Above prio-web so /sync never falls through to the web app.
-      - traefik.http.routers.prio-sync.priority=200
-      - traefik.http.middlewares.prio-sync-strip.stripprefix.prefixes=/sync
-      - traefik.http.routers.prio-sync.middlewares=prio-sync-strip
-      - traefik.http.services.prio-sync.loadbalancer.server.port=8080
-      - traefik.http.routers.prio-sync.entrypoints=websecure
-      - traefik.http.routers.prio-sync.tls.certresolver=cloudflare
+      - traefik.http.routers.prio-server.priority=200
+      # Stripped here, so prio-server runs with no PREFIX.
+      - traefik.http.middlewares.prio-server-strip.stripprefix.prefixes=/sync
+      - traefik.http.routers.prio-server.middlewares=prio-server-strip
+      - traefik.http.services.prio-server.loadbalancer.server.port=8080
+      - traefik.http.routers.prio-server.entrypoints=websecure
+      - traefik.http.routers.prio-server.tls.certresolver=cloudflare
       - autoheal=true
 
   prio-web:
     # Semver release tags (X.Y.Z) of https://github.com/ROODAY/prio, published
     # to https://github.com/users/ROODAY/packages/container/package/prio-web.
     # Renovate bumps it.
-    image: ghcr.io/rooday/prio-web:0.3.1
+    image: ghcr.io/rooday/prio-web:0.4.0
     container_name: prio-web
     restart: unless-stopped
     networks:
