@@ -82,6 +82,17 @@
       "minimumReleaseAge": "3 days"
     },
     {
+      "description": "Apps whose minor releases run one-way database migrations that a git revert cannot undo: patch automerges, minor stays a PR.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "ghcr.io/immich-app/immich-server", "ghcr.io/immich-app/immich-machine-learning",
+        "codeberg.org/forgejo/forgejo", "ghost", "mysql", "docker.io/library/mysql",
+        "docker.io/actualbudget/actual-server", "vabene1111/recipes", "ghcr.io/gramps-project/grampsweb"
+      ],
+      "matchUpdateTypes": ["minor"],
+      "automerge": false
+    },
+    {
       "description": "Ingress must never auto-merge.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["traefik", "tailscale/tailscale"],
