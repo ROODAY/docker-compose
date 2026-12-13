@@ -33,20 +33,18 @@ fast-forwards to `main` and runs `docker compose up -d`. Host details live in
 the Mend GitHub app, configured in `renovate.json`. The Dependency Dashboard
 issue lists everything pending and has a checkbox that triggers a run.
 
-**Automerge.** This applies to engager and intimidator only, through opt-in
-lists in `renovate.json`. Once a release is 3 days old, Renovate commits it
-straight to `main` with no PR, and the next timer run deploys it:
+**Automerge.** Minor, patch and digest updates on every host are committed
+straight to `main` with no PR, and the next timer run deploys them. Patch and
+digest updates go out on the next Renovate run, since that is where security
+fixes usually land; minor updates wait until the release is 3 days old.
 
-| Tier | Updates merged | Examples |
-|---|---|---|
-| Low-risk apps | minor, patch, digest | LinuxServer *arr apps, plex, kometa, recyclarr |
-| Stateful apps | patch only | ghost, immich, gluetun, qbittorrent, mysql |
-| Postgres | minor within 16 | postgres (its minors are bug-fix releases) |
+Exceptions, which arrive as PRs instead:
 
-Everything else arrives as a PR, including any newly added image. These are
-never automerged: traefik, tailscale, the GPU images (faster-whisper, ollama),
-the immich postgres image, and anything in `proxy-*`. Major versions always
-arrive as PRs, and Renovate is disabled outright for database majors.
+- Apps whose minors run one-way database migrations (immich, forgejo, ghost,
+  mysql, actual, tandoor, grampsweb): patch automerges, minor is a PR.
+- traefik and tailscale (ingress) never automerge.
+- Major versions are always PRs, and Renovate is disabled outright for
+  database majors and the immich postgres image.
 
 Images whose registry reports no publish date skip the 3-day wait.
 
@@ -54,7 +52,8 @@ Images whose registry reports no publish date skip the 3-day wait.
 step is manual:
 
 1. Get the new version onto `main`: merge its PR, tick it in the Dependency
-   Dashboard if it is still waiting out the 3 days, or edit the tag yourself.
+   Dashboard if it is a minor still waiting out the 3 days, or edit the tag
+   yourself.
 2. Deploy it now instead of waiting for the timer: `bash ./<host>/update-now.sh`.
 
 **Rollback.** `git revert` the update commit and push, then run
