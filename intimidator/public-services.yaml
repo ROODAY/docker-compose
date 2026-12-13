@@ -229,7 +229,7 @@ services:
     depends_on:
       - tandoor_db
   ghost:
-    image: ghost:6.81.2-alpine
+    image: ghost:6.83.0-alpine
     container_name: ghost
     networks:
       - public
