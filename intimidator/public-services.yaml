@@ -42,7 +42,7 @@ services:
       - traefik.http.routers.plex.tls.certresolver=cloudflare
       - autoheal=true
   tautulli:
-    image: lscr.io/linuxserver/tautulli:v2.19.1-ls254
+    image: lscr.io/linuxserver/tautulli:v2.19.2-ls256
     container_name: tautulli
     networks:
       - public
