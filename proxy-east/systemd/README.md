@@ -6,9 +6,11 @@ deploys whatever lands on `main`.
 
 Differences on the droplets:
 
-- **Schedule:** daily at 09:30 UTC (+ up to 30 min jitter). proxy-west runs
-  at 10:30 UTC, so the two proxies, which monitor each other, never redeploy
-  at the same time.
+- **Schedule:** checks every 15 minutes and skips the deploy when nothing
+  changed (see "What the timer does" in `intimidator/systemd/README.md`). The
+  key covers `proxy-east/` and `plex-edge/`. proxy-east deploys a new state
+  straight away; proxy-west holds it for an hour (`DEPLOY_MIN_AGE`), so the
+  two proxies, which monitor each other, never redeploy at the same time.
 - **Alerts:** there is no MTA, so failures go to Uptime Kuma, not email.
   A failed run marks a push monitor DOWN with the error line; a good run
   pushes UP. Set the push monitor's heartbeat interval to ~25h so a timer

@@ -9,6 +9,11 @@ if ! systemctl list-unit-files "$unit" >/dev/null 2>&1; then
   exit 1
 fi
 
+# The timer skips a deploy when nothing changed; a manual run always deploys
+# (pulls every image and recreates whatever changed).
+sudo mkdir -p /var/lib/proxy-east-updater
+sudo touch /var/lib/proxy-east-updater/force
+
 echo "Starting $unit..."
 status=0
 # Type=oneshot, so systemctl start returns when the deploy finishes.
