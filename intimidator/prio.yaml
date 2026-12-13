@@ -22,26 +22,18 @@ services:
     networks:
       - private
     # The image has no entrypoint that chowns, so the host folder must belong
-    # to this user. Moving from prio-sync (uid 1092), run once on the host,
-    # right after merging, with prio-sync stopped (its entrypoint chowns the
-    # folder back whenever it starts):
-    #   docker stop prio-sync
-    #   sudo cp -a ${BASE_DOCKER_VOLUME_PATH}/prio-sync ${BASE_DOCKER_VOLUME_PATH}/prio-sync.bak-0.3
-    #   sudo chown -R 1000:1000 ${BASE_DOCKER_VOLUME_PATH}/prio-sync
-    #   bash intimidator/update-now.sh
-    # Same folder as before, so Duplicacy keeps backing it up.
+    # to this user. It keeps the old prio-sync folder's name, so Duplicacy
+    # keeps backing it up. Back it up before a version bump: a new release can
+    # upgrade the account database, and the older version can't open it then.
     user: 1000:1000
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/prio-sync:/data
     environment:
       # Where the emailed and printed links (set password, reset) point.
       - WEB_URL=https://prio.ts.rooday.com
-      # Accounts are made with `prio-server admin create-user`. The old
-      # account's id is PRIO_CLIENT_ID in intimidator/.env (no longer read by
-      # compose; keep it until the account exists). From the repo root:
-      #   docker exec prio-server prio-server admin create-user <email> \
-      #     --client-id "$(sed -n 's/^PRIO_CLIENT_ID=//p' intimidator/.env)" \
-      #     --allow-taskwarrior
+      # Signup is closed; accounts are made with
+      #   docker exec prio-server prio-server admin create-user <email>
+      # which prints a link to set the password.
       - SIGNUP=closed
       # traefik-ts sets X-Forwarded-For, which the rate limits key on.
       - TRUST_FORWARDED=true
