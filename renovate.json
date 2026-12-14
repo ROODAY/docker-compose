@@ -78,7 +78,12 @@
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "automerge": true,
       "automergeType": "branch",
-      "ignoreTests": true,
+      "ignoreTests": true
+    },
+    {
+      "description": "Minors wait 3 days for upstream to pull a bad release. Patch and digest updates (where security fixes usually land) go out on the next run.",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["minor"],
       "minimumReleaseAge": "3 days"
     },
     {
