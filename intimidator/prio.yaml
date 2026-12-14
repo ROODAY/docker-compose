@@ -1,6 +1,8 @@
 # Prio: a self-hosted Google Tasks clone at prio.ts.rooday.com (tailnet-only,
 # through traefik-ts). prio-server serves accounts and sync under /sync;
-# prio-web is the web app at everything else on the host.
+# prio-web is the web app at everything else on the host. ntfy, at
+# ntfy.intimidator.ts.rooday.com, carries the Android app's instant-sync
+# pushes (UnifiedPush); ntfy-relay lets prio-server reach it.
 # Healthcheck timing for this file's services. start_interval polls every 5 s
 # during start_period, so a fresh container reports healthy within seconds.
 x-healthcheck: &healthcheck
@@ -16,7 +18,7 @@ services:
     # to https://github.com/users/ROODAY/packages/container/package/prio-server.
     # Accounts and the TaskChampion sync protocol in one process; it reads the
     # old prio-sync data as is. Listens on 8080 and has no TLS.
-    image: ghcr.io/rooday/prio-server:0.6.0
+    image: ghcr.io/rooday/prio-server:0.7.0
     container_name: prio-server
     restart: unless-stopped
     networks:
@@ -37,6 +39,9 @@ services:
       - SIGNUP=closed
       # traefik-ts sets X-Forwarded-For, which the rate limits key on.
       - TRUST_FORWARDED=true
+      # Instant sync: the only push host a device may register is the ntfy
+      # below. prio-server reaches it through ntfy-relay.
+      - ENDPOINT_HOSTS=ntfy.intimidator.ts.rooday.com
       - LOG_LEVEL=info
     # The image is distroless (no shell or wget); the binary checks itself.
     healthcheck:
@@ -59,7 +64,7 @@ services:
     # Semver release tags (X.Y.Z) of https://github.com/ROODAY/prio, published
     # to https://github.com/users/ROODAY/packages/container/package/prio-web.
     # Renovate bumps it.
-    image: ghcr.io/rooday/prio-web:0.6.0
+    image: ghcr.io/rooday/prio-web:0.7.0
     container_name: prio-web
     restart: unless-stopped
     networks:
@@ -75,3 +80,79 @@ services:
       - traefik.http.routers.prio-web.entrypoints=websecure
       - traefik.http.routers.prio-web.tls.certresolver=cloudflare
       - autoheal=true
+
+  ntfy:
+    # The UnifiedPush distributor for instant sync: prio-server posts an
+    # encrypted, empty "sync now" message to a phone's topic, and the ntfy app
+    # on the phone (default server set to https://ntfy.intimidator.ts.rooday.com)
+    # wakes Prio. Tailnet-only, so it's open: anyone on the tailnet may publish
+    # and read, as in Prio's tested setup. Messages are cached in memory only;
+    # one lost in a restart just means the phone's 15-minute sync catches up.
+    image: binwiederhier/ntfy:v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559
+    container_name: ntfy
+    restart: unless-stopped
+    networks:
+      - private
+    command: ["serve"]
+    environment:
+      - NTFY_BASE_URL=https://ntfy.intimidator.ts.rooday.com
+      - NTFY_LISTEN_HTTP=:80
+      # traefik-ts sets X-Forwarded-For.
+      - NTFY_BEHIND_PROXY=true
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "wget -q --tries=1 -O - http://127.0.0.1:80/v1/health | grep -q '\"healthy\":true'"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.ntfy.rule=Host(`ntfy.intimidator.ts.rooday.com`)
+      - traefik.http.services.ntfy.loadbalancer.server.port=80
+      - traefik.http.routers.ntfy.entrypoints=websecure
+      - traefik.http.routers.ntfy.tls.certresolver=cloudflare
+      - autoheal=true
+
+  ntfy-relay:
+    # Containers can't reach tailnet addresses, so prio-server couldn't post to
+    # ntfy.intimidator.ts.rooday.com (100.x) itself. This answers to that name
+    # on `private` and passes the TLS connection through, unopened, to
+    # traefik-ts (in the tailscale container's namespace), which routes it to
+    # ntfy with the real certificate. Same image as the other Traefiks.
+    image: traefik:v3.8.2
+    container_name: ntfy-relay
+    restart: unless-stopped
+    networks:
+      private:
+        aliases:
+          - ntfy.intimidator.ts.rooday.com
+    configs:
+      - source: ntfy-relay
+        target: /relay.yml
+    command:
+      - --providers.file.filename=/relay.yml
+      - --entrypoints.tls.address=:443
+      - --ping=true
+      - --ping.entrypoint=ping
+      - --entrypoints.ping.address=127.0.0.1:8082
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8082/ping"]
+    labels:
+      # Not routed by traefik-ts: it only relays for prio-server.
+      - traefik.enable=false
+      - autoheal=true
+
+configs:
+  ntfy-relay:
+    content: |
+      tcp:
+        routers:
+          ntfy:
+            entryPoints: ["tls"]
+            rule: HostSNI(`ntfy.intimidator.ts.rooday.com`)
+            tls:
+              passthrough: true
+            service: traefik-ts
+        services:
+          traefik-ts:
+            loadBalancer:
+              servers:
+                - address: "tailscale:443"
