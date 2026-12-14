@@ -16,7 +16,7 @@ services:
     # to https://github.com/users/ROODAY/packages/container/package/prio-server.
     # Accounts and the TaskChampion sync protocol in one process; it reads the
     # old prio-sync data as is. Listens on 8080 and has no TLS.
-    image: ghcr.io/rooday/prio-server:0.5.0
+    image: ghcr.io/rooday/prio-server:0.6.0
     container_name: prio-server
     restart: unless-stopped
     networks:
@@ -59,7 +59,7 @@ services:
     # Semver release tags (X.Y.Z) of https://github.com/ROODAY/prio, published
     # to https://github.com/users/ROODAY/packages/container/package/prio-web.
     # Renovate bumps it.
-    image: ghcr.io/rooday/prio-web:0.5.0
+    image: ghcr.io/rooday/prio-web:0.6.0
     container_name: prio-web
     restart: unless-stopped
     networks:
