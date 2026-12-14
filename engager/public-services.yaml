@@ -82,7 +82,7 @@ services:
       - traefik.http.routers.tautulli.tls.certresolver=cloudflare
       - autoheal=true
   librespeed:
-    image: lscr.io/linuxserver/librespeed:v6.3.2-ls306
+    image: lscr.io/linuxserver/librespeed:v6.3.2-ls307
     container_name: librespeed
     networks:
       - public
