@@ -321,7 +321,7 @@ services:
   # publishes a rebuilt `latest` (1.2.0 cannot talk to a plain-HTTP socket
   # proxy), so Renovate pins it by digest.
   autoheal:
-    image: willfarrell/autoheal:latest@sha256:f27388a19e84a97d507c009f68ff74a292c02eec8da9fea23bb466bfc015dbba
+    image: willfarrell/autoheal:latest@sha256:68b15c9ac0dc393cf2353ed55f998c710a8355493bcdad038bf372592d956c76
     container_name: autoheal
     restart: unless-stopped
     networks:
