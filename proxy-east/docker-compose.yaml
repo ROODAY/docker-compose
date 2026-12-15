@@ -95,7 +95,7 @@ services:
       - autoheal=true
 
   librespeed:
-    image: lscr.io/linuxserver/librespeed:v6.3.2-ls307
+    image: lscr.io/linuxserver/librespeed:v6.3.3-ls308
     container_name: librespeed
     restart: unless-stopped
     networks:
