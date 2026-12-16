@@ -311,7 +311,7 @@ services:
     labels:
       - traefik.enable=false
   calibre:
-    image: lscr.io/linuxserver/calibre:v9.20.0-ls438
+    image: lscr.io/linuxserver/calibre:v9.20.0-ls439
     container_name: calibre
     security_opt:
       - seccomp:unconfined #optional
