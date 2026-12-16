@@ -1,5 +1,6 @@
-# Prio: a self-hosted Google Tasks clone at prio.ts.rooday.com (tailnet-only,
-# through traefik-ts). prio-server serves accounts and sync under /sync;
+# Velvet (Prio until 0.7), a self-hosted Google Tasks clone, at
+# prio.ts.rooday.com (tailnet-only, through traefik-ts). The host name, service
+# names and data folder keep the old name. prio-server serves accounts and sync under /sync;
 # prio-web is the web app at everything else on the host. ntfy, at
 # ntfy.intimidator.ts.rooday.com, carries the Android app's instant-sync
 # pushes (UnifiedPush); ntfy-relay lets prio-server reach it.
@@ -14,11 +15,11 @@ x-healthcheck: &healthcheck
 
 services:
   prio-server:
-    # Semver release tags (X.Y.Z) of https://github.com/ROODAY/prio, published
-    # to https://github.com/users/ROODAY/packages/container/package/prio-server.
+    # Semver release tags (X.Y.Z) of https://github.com/ROODAY/velvet, published
+    # to https://github.com/users/ROODAY/packages/container/package/velvet-server.
     # Accounts and the TaskChampion sync protocol in one process; it reads the
     # old prio-sync data as is. Listens on 8080 and has no TLS.
-    image: ghcr.io/rooday/prio-server:0.7.0
+    image: ghcr.io/rooday/velvet-server:0.8.0
     container_name: prio-server
     restart: unless-stopped
     networks:
@@ -34,7 +35,7 @@ services:
       # Where the emailed and printed links (set password, reset) point.
       - WEB_URL=https://prio.ts.rooday.com
       # Signup is closed; accounts are made with
-      #   docker exec prio-server prio-server admin create-user <email>
+      #   docker exec prio-server velvet-server admin create-user <email>
       # which prints a link to set the password.
       - SIGNUP=closed
       # traefik-ts sets X-Forwarded-For, which the rate limits key on.
@@ -46,7 +47,7 @@ services:
     # The image is distroless (no shell or wget); the binary checks itself.
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "/usr/local/bin/prio-server", "healthcheck"]
+      test: ["CMD", "/usr/local/bin/velvet-server", "healthcheck"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.prio-server.rule=Host(`prio.ts.rooday.com`) && PathPrefix(`/sync`)
@@ -61,10 +62,10 @@ services:
       - autoheal=true
 
   prio-web:
-    # Semver release tags (X.Y.Z) of https://github.com/ROODAY/prio, published
-    # to https://github.com/users/ROODAY/packages/container/package/prio-web.
+    # Semver release tags (X.Y.Z) of https://github.com/ROODAY/velvet, published
+    # to https://github.com/users/ROODAY/packages/container/package/velvet-web.
     # Renovate bumps it.
-    image: ghcr.io/rooday/prio-web:0.7.0
+    image: ghcr.io/rooday/velvet-web:0.8.0
     container_name: prio-web
     restart: unless-stopped
     networks:
@@ -85,8 +86,8 @@ services:
     # The UnifiedPush distributor for instant sync: prio-server posts an
     # encrypted, empty "sync now" message to a phone's topic, and the ntfy app
     # on the phone (default server set to https://ntfy.intimidator.ts.rooday.com)
-    # wakes Prio. Tailnet-only, so it's open: anyone on the tailnet may publish
-    # and read, as in Prio's tested setup. Messages are cached in memory only;
+    # wakes Velvet. Tailnet-only, so it's open: anyone on the tailnet may publish
+    # and read, as in Velvet's tested setup. Messages are cached in memory only;
     # one lost in a restart just means the phone's 15-minute sync catches up.
     image: binwiederhier/ntfy:v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559
     container_name: ntfy
