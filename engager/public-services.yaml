@@ -55,7 +55,7 @@ services:
     labels:
       - traefik.enable=false
   tautulli:
-    image: lscr.io/linuxserver/tautulli:v2.19.2-ls256
+    image: lscr.io/linuxserver/tautulli:v2.19.2-ls257
     container_name: tautulli
     networks:
       - public
