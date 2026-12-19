@@ -118,9 +118,8 @@ services:
     user: 1000:1000
     networks:
       - public
-    # The -upgrade image converts the PG16 cluster to PG19 on first start (new data in
-    # 19/, old cluster kept in 16.bak/). Drop the -upgrade suffix once that is done.
-    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade@sha256:2f889bba4bae8f4dea738d6211339cd062a9ff59793d8eeafc820e2874c4d5ed
+    # PostgreSQL 19 (upgraded from 16 on 2026-12-19 with the -upgrade image). Data is in 19/.
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:a1c18549fff597b92a7b7dbe25aac3f0a284195b2ca49d89a5fb15a1a226e0c3
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_USER: ${DB_USERNAME}
