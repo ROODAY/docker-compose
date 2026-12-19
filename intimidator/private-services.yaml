@@ -223,7 +223,7 @@ services:
       - traefik.http.routers.flaresolverr.tls.certresolver=cloudflare
       - autoheal=true
   recyclarr:
-    image: ghcr.io/recyclarr/recyclarr:9.1.0
+    image: ghcr.io/recyclarr/recyclarr:9.2.0
     container_name: recyclarr
     restart: unless-stopped
     networks:
