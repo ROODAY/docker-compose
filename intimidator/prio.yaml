@@ -117,7 +117,7 @@ services:
     # on `private` and passes the TLS connection through, unopened, to
     # traefik-ts (in the tailscale container's namespace), which routes it to
     # ntfy with the real certificate. Same image as the other Traefiks.
-    image: traefik:v3.8.2
+    image: traefik:v3.8.3
     container_name: ntfy-relay
     restart: unless-stopped
     networks:
