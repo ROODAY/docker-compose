@@ -19,7 +19,7 @@ services:
     # to https://github.com/users/ROODAY/packages/container/package/velvet-server.
     # Accounts and the TaskChampion sync protocol in one process; it reads the
     # old prio-sync data as is. Listens on 8080 and has no TLS.
-    image: ghcr.io/rooday/velvet-server:0.10.1
+    image: ghcr.io/rooday/velvet-server:0.10.2
     container_name: prio-server
     restart: unless-stopped
     networks:
@@ -65,7 +65,7 @@ services:
     # Semver release tags (X.Y.Z) of https://github.com/ROODAY/velvet, published
     # to https://github.com/users/ROODAY/packages/container/package/velvet-web.
     # Renovate bumps it.
-    image: ghcr.io/rooday/velvet-web:0.10.1
+    image: ghcr.io/rooday/velvet-web:0.10.2
     container_name: prio-web
     restart: unless-stopped
     networks:
