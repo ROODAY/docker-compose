@@ -113,7 +113,7 @@
       "groupName": "immich"
     },
     {
-      "description": "Immich postgres is a custom VectorChord image; PG16 changes only via a deliberate dump/restore.",
+      "description": "Immich postgres is a custom VectorChord image on PG19; change it only deliberately, following the Immich release notes (a new major needs their -upgrade image).",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/immich-app/postgres"],
       "enabled": false
