@@ -58,6 +58,9 @@ services:
       service: cuda # set to one of [armnn, cuda, openvino, openvino-wsl] for accelerated inference - use the `-wsl` version for WSL2 where applicable
     volumes:
       - ${MODEL_CACHE_LOCATION}:/cache
+      # v4.0.0 file plus a fix for GPU memory growing until jobs fail (immich issue #32377).
+      # It only fits v4.0.0: on an Immich update, drop it if fixed upstream or redo the patch.
+      - ./immich/ort.py:/usr/src/immich_ml/sessions/ort.py:ro
     restart: unless-stopped
     healthcheck:
       disable: false
