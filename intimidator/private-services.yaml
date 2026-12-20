@@ -394,7 +394,7 @@ services:
       - traefik.http.routers.cleanuparr.tls.certresolver=cloudflare
       - autoheal=true
   whisper:
-    image: lscr.io/linuxserver/faster-whisper:gpu-legacy-v3.13.0-ls89
+    image: lscr.io/linuxserver/faster-whisper:gpu-legacy-v3.13.0-ls90
     container_name: wyoming-whisper-gpu
     restart: unless-stopped
     networks:
