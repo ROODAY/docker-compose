@@ -96,7 +96,7 @@ services:
     restart: unless-stopped
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:6767/api/system/ping"]
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "-H", "Host: bazarr", "http://localhost:6767/api/system/ping"]
     labels:
       - traefik.enable=true
       - traefik.http.routers.bazarr.rule=Host(`bazarr.engager.ts.rooday.com`)
