@@ -140,7 +140,7 @@ services:
       - traefik.docker.network=public
       - autoheal=true
   librespeed:
-    image: lscr.io/linuxserver/librespeed:v6.3.3-ls308
+    image: lscr.io/linuxserver/librespeed:v6.3.3-ls309
     container_name: librespeed
     networks:
       - public

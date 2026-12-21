@@ -69,7 +69,7 @@ services:
     logging: *logging
 
   librespeed:
-    image: lscr.io/linuxserver/librespeed:v6.3.3-ls308
+    image: lscr.io/linuxserver/librespeed:v6.3.3-ls309
     container_name: librespeed
     restart: unless-stopped
     networks:
