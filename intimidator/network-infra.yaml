@@ -276,7 +276,7 @@ services:
   # and restart them. ALLOW_RESTARTS also lets stop and kill through (one
   # rule in the image's haproxy config); every other write is refused.
   socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    image: lscr.io/linuxserver/socket-proxy:3.4.10-r0-ls110
     container_name: socket-proxy
     restart: unless-stopped
     networks:
@@ -296,7 +296,7 @@ services:
   # containers, and follow events. POST is off, so every write is refused.
   # A separate proxy from socket-proxy, which also allows restarts.
   traefik-socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    image: lscr.io/linuxserver/socket-proxy:3.4.10-r0-ls110
     container_name: traefik-socket-proxy
     restart: unless-stopped
     networks:
