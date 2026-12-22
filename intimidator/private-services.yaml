@@ -546,7 +546,7 @@ services:
       - autoheal=true
   # Picks a game from my Steam backlog. https://github.com/ROODAY/steamroulette
   steamroulette:
-    image: ghcr.io/rooday/steamroulette:1.0.0
+    image: ghcr.io/rooday/steamroulette:1.1.0
     container_name: steamroulette
     # private only: it has no login, so traefik-ts serves it on the tailnet.
     networks:
