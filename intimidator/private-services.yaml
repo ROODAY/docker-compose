@@ -544,3 +544,28 @@ services:
       # logos-and-posters route to this container is on the traefik service
       # in network-infra.yaml.
       - autoheal=true
+  # Picks a game from my Steam backlog. https://github.com/ROODAY/steamroulette
+  steamroulette:
+    image: ghcr.io/rooday/steamroulette:1.0.0
+    container_name: steamroulette
+    # private only: it has no login, so traefik-ts serves it on the tailnet.
+    networks:
+      - private
+    environment:
+      - STEAM_API_KEY=${STEAM_API_KEY}
+      - STEAM_VANITY=${STEAM_VANITY}
+    # The image runs as 1000:1000 and doesn't chown, so the host folder must
+    # belong to that user.
+    volumes:
+      - ${BASE_DOCKER_VOLUME_PATH}/steamroulette:/data
+    restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/api/status"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.steamroulette.rule=Host(`steamroulette.intimidator.ts.rooday.com`)
+      - traefik.http.services.steamroulette.loadbalancer.server.port=8000
+      - traefik.http.routers.steamroulette.entrypoints=websecure
+      - traefik.http.routers.steamroulette.tls.certresolver=cloudflare
+      - autoheal=true
