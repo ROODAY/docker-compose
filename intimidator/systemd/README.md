@@ -20,8 +20,9 @@ Every 15 minutes (up to 2 minutes of jitter):
    does not pull every image from the registries each time. A deploy that
    failed, or whose image pulls did not all succeed, is retried after 6 hours
    (`RETRY_AFTER`), or sooner on a new commit or a manual run.
-5. `docker compose pull` (if any pull fails, the rest are pulled with
-   `--ignore-pull-failures` and the deploy continues), then one
+5. `docker compose pull`, retried once after 3 minutes (`PULL_RETRY_DELAY`) if
+   any pull fails. If the retry fails too, the rest are pulled with
+   `--ignore-pull-failures` and the deploy continues. Then one
    `docker compose up -d --remove-orphans` for the whole project, so
    `depends_on`/`restart: true` ordering is honoured. There is deliberately no
    `--wait`: kometa and recyclarr exit by design, so `--wait` would fail every
@@ -50,9 +51,12 @@ set `ALLOW_DIRTY=1`; the timer never sets it.
 
 ## When it runs
 
-Every **15 minutes** (`OnCalendar=*:00/15`), plus up to 2 minutes of jitter,
-with `Persistent=true` so a missed run catches up after downtime. Check the
-next fire with `systemctl list-timers intimidator-update.timer`.
+Every **15 minutes**, at :07, :22, :37 and :52 (`OnCalendar=*:07/15`), plus up
+to 2 minutes of jitter, with `Persistent=true` so a missed run catches up after
+downtime. Check the next fire with `systemctl list-timers intimidator-update.timer`.
+
+The schedule avoids the top of the hour on purpose: GHCR, which also serves
+`lscr.io`, often returns `toomanyrequests` in the first minutes of the hour.
 
 Most runs find nothing new and exit in seconds (step 4). When something
 changed, it deploys within about 15 minutes of landing on `main`, at any hour,
