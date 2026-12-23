@@ -12,6 +12,8 @@ DEPLOY_PATHS=(proxy-east plex-edge)
 # A deploy that failed, or whose image pulls did not all succeed, is retried
 # after this long (sooner if anything changes, or via update-now.sh).
 RETRY_AFTER="${RETRY_AFTER:-21600}"
+# Wait before the one retry of a failed image pull within a run.
+PULL_RETRY_DELAY="${PULL_RETRY_DELAY:-180}"
 # The two proxies monitor each other and must not redeploy at once, so the
 # second one deploys a new state only after it has been seen for this long.
 # proxy-east goes first (0); proxy-west waits an hour.
@@ -171,10 +173,15 @@ write_state() {
 trap 'rc=$?; if ((rc)); then write_state failed; fi' EXIT
 
 # Pull strictly first, so a failed pull is noticed and the deploy retried
-# later instead of being recorded as done; then pull whatever still can be.
+# later instead of being recorded as done. Registry rate limits and timeouts
+# are usually short, so wait and retry once; then pull whatever still can be.
 pull_ok=1
 if ! docker compose pull --quiet; then
-  pull_ok=0
+  log "WARNING: one or more image pulls failed; retrying once in ${PULL_RETRY_DELAY}s"
+  sleep "$PULL_RETRY_DELAY"
+  docker compose pull --quiet || pull_ok=0
+fi
+if ((!pull_ok)); then
   log "WARNING: one or more image pulls failed; pulling the rest and continuing"
   docker compose pull --ignore-pull-failures --quiet \
     || log "WARNING: one or more image pulls failed; continuing"

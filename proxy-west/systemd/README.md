@@ -6,8 +6,8 @@ deploys whatever lands on `main`.
 
 Differences on the droplets:
 
-- **Schedule:** checks every 15 minutes and skips the deploy when nothing
-  changed (see "What the timer does" in `intimidator/systemd/README.md`). The
+- **Schedule:** checks every 15 minutes (:07, :22, :37, :52) and skips the
+  deploy when nothing changed (see "What the timer does" in `intimidator/systemd/README.md`). The
   key covers `proxy-west/` and `plex-edge/`. A new state is held for an hour
   after this host first sees it (`DEPLOY_MIN_AGE`, default 3600 s) while
   proxy-east deploys it at once, so the two proxies, which monitor each other,
