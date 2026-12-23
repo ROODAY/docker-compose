@@ -2,7 +2,9 @@
 Description=proxy-east deploy check every 15 minutes
 
 [Timer]
-OnCalendar=*:00/15
+# Not on the hour: GHCR (which also serves lscr.io) often returns "toomanyrequests"
+# in the first minutes of the hour.
+OnCalendar=*:07/15
 RandomizedDelaySec=2m
 Persistent=true
 AccuracySec=1m
