@@ -65,7 +65,7 @@ services:
     # Semver release tags (X.Y.Z) of https://github.com/ROODAY/velvet, published
     # to https://github.com/users/ROODAY/packages/container/package/velvet-web.
     # Renovate bumps it.
-    image: ghcr.io/rooday/velvet-web:0.13.0
+    image: ghcr.io/rooday/velvet-web:0.13.1
     container_name: prio-web
     restart: unless-stopped
     networks:
