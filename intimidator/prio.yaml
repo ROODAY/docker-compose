@@ -15,11 +15,11 @@ x-healthcheck: &healthcheck
 
 services:
   prio-server:
-    # Semver release tags (X.Y.Z) of https://github.com/ROODAY/velvet, published
-    # to https://github.com/users/ROODAY/packages/container/package/velvet-server.
+    # Semver release tags (X.Y.Z) of https://github.com/porplehq/velvet, published
+    # to https://github.com/orgs/porplehq/packages/container/package/velvet-sync.
     # Accounts and the TaskChampion sync protocol in one process; it reads the
     # old prio-sync data as is. Listens on 8080 and has no TLS.
-    image: ghcr.io/rooday/velvet-server:0.13.1
+    image: ghcr.io/porplehq/velvet-sync:0.14.0
     container_name: prio-server
     restart: unless-stopped
     networks:
@@ -62,10 +62,10 @@ services:
       - autoheal=true
 
   prio-web:
-    # Semver release tags (X.Y.Z) of https://github.com/ROODAY/velvet, published
-    # to https://github.com/users/ROODAY/packages/container/package/velvet-web.
+    # Semver release tags (X.Y.Z) of https://github.com/porplehq/velvet, published
+    # to https://github.com/orgs/porplehq/packages/container/package/velvet-web.
     # Renovate bumps it.
-    image: ghcr.io/rooday/velvet-web:0.13.1
+    image: ghcr.io/porplehq/velvet-web:0.14.0
     container_name: prio-web
     restart: unless-stopped
     networks:
