@@ -75,7 +75,7 @@ services:
   # Settings are no longer read from env vars; only the admin password and TZ are.
   immichframe:
     container_name: immichframe
-    image: ghcr.io/immichframe/immichframe:v1.0.40.0
+    image: ghcr.io/immichframe/immichframe:v1.0.41.0
     networks:
       - public
     environment:
