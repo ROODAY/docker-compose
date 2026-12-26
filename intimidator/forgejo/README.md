@@ -18,9 +18,8 @@ https://forgejo.intimidator.ts.rooday.com. It's defined in `../forgejo.yaml`.
   but keeps the existing ones; delete those in Forgejo if unwanted.
 - **Data:** everything (repos, SQLite database, `app.ini`) is in the ZFS dataset
   `tank/forgejo` at `/mnt/tank/forgejo`. Duplicacy already backs up `/mnt/tank`
-  to B2. Duplicacy copies the database while Forgejo is running, so in a restore
-  the git repos are what you can count on. The database can be rebuilt by
-  mirroring again.
+  to B2, from a snapshot, so the database and the repos in a restore are from the
+  same moment (see `intimidator/duplicacy/README.md`).
 
 ## Setup
 

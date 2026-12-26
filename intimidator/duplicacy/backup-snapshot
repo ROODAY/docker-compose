@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Snapshots for the nightly Duplicacy backup.
+#   start    make the snapshots and mount them over the live paths, inside the
+#            backup unit's private mount namespace (Duplicacy pre-backup)
+#   stop     check, unmount and delete them (Duplicacy post-backup)
+#   cleanup  delete leftovers (before a run, after a run, at boot)
+# Config lines:  thin VG/LV MOUNTPOINT
+#                thick VG/LV COW_SIZE_MiB PATH...   (LV mounted at /)
+#                zfs DATASET                        (recursive)
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C LVM_SUPPRESS_FD_WARNINGS=1
+CONF="${SNAP_CONF:-/etc/backup-snapshot.conf}"
+TAG=duplicacy_nightly          # LVM tag, and the ZFS snapshot name
+PREFIX=duplicacy-nightly-      # LVM snapshot name: PREFIX + origin
+STAGE=/run/backup-snapshot
+MAX_POOL=${SNAP_MAX_POOL:-80}   # refuse above this % of thin data or metadata
+KILL_POOL=${SNAP_KILL_POOL:-90} # stop a running backup above this %
+VG_SPARE_MIB=${SNAP_VG_SPARE_MIB:-1024}  # leave this much of the volume group free
+
+log() { echo "backup-snapshot: $*"; }
+die() { echo "backup-snapshot: ERROR: $*" >&2; exit 1; }
+conf() { grep -vE '^[[:space:]]*(#|$)' "$CONF"; }
+[[ $EUID -eq 0 ]] || die "run as root"
+[[ -r $CONF ]] || die "no $CONF"
+
+# A process of the ended backup can keep a snapshot busy for a few seconds.
+retry() {
+  local i
+  for i in {1..15}; do "$@" </dev/null 2>/dev/null && return; sleep 2; done
+  "$@" </dev/null
+}
+
+cleanup() {
+  local rc=0 kind target rest vg lv snap
+  while read -r kind target rest; do
+    case $kind in
+      thin|thick)
+        vg=${target%/*} lv=${target#*/} snap=$PREFIX$lv
+        # Exact name, our tag, and really a snapshot of this origin.
+        if [[ -n $(lvs --noheadings -o lv_name -S "vg_name=$vg && lv_name=$snap && origin=$lv && tags=$TAG" 2>/dev/null) ]]; then
+          log "removing $vg/$snap"
+          retry lvremove -qq -f "$vg/$snap" || rc=1
+        fi ;;
+      zfs)
+        if zfs list -H -t snapshot "$target@$TAG" >/dev/null 2>&1; then
+          log "destroying $target@$TAG (recursive)"
+          retry zfs destroy -r "$target@$TAG" || rc=1
+        fi ;;
+    esac
+  done < <(conf)
+  return $rc
+}
+
+check_space() {
+  local kind target size rest vg pool d m free
+  while read -r kind target size rest; do
+    vg=${target%/*}
+    case $kind in
+      thin)
+        pool=$(lvs --noheadings -o pool_lv "$target" | tr -d ' ')
+        [[ -n $pool ]] || die "$target is not a thin volume"
+        read -r d m < <(lvs --noheadings -o data_percent,metadata_percent "$vg/$pool")
+        [[ -n $d && -n $m ]] || die "cannot read usage of $vg/$pool"
+        (( ${d%.*} < MAX_POOL && ${m%.*} < MAX_POOL )) \
+          || die "thin pool $vg/$pool is too full (percent used: data $d, metadata $m)" ;;
+      thick)
+        free=$(vgs --noheadings --units m --nosuffix -o vg_free "$vg" | tr -d ' ')
+        (( ${free%.*} >= size + VG_SPARE_MIB )) \
+          || die "volume group $vg has only ${free%.*} MiB free" ;;
+      zfs) zfs list -H "$target" >/dev/null || die "no dataset $target" ;;
+      *) die "unknown line in $CONF: $kind" ;;
+    esac
+  done < <(conf)
+}
+
+# Ends the backup if a thin pool fills up while it runs. The unit's
+# ExecStopPost then deletes the snapshots, which frees the space.
+watch_pool() {
+  local backup=$1 target pool d m
+  while sleep 5; kill -0 "$backup" 2>/dev/null; do
+    while read -r _ target _; do
+      pool=$(lvs --noheadings -o pool_lv "$target" | tr -d ' ')
+      read -r d m < <(lvs --noheadings -o data_percent,metadata_percent "${target%/*}/$pool")
+      if (( ${d%.*} >= KILL_POOL || ${m%.*} >= KILL_POOL )); then
+        logger -t backup-snapshot "thin pool at $d% data, $m% metadata: stopping the backup"
+        kill "$backup"; return
+      fi
+    done < <(conf | grep '^thin')
+  done
+}
+
+start() {
+  # Mounting over live paths is only safe where nobody else can see it.
+  [[ $(readlink /proc/self/ns/mnt) != "$(readlink /proc/1/ns/mnt)" ]] \
+    || die "not in a private mount namespace; run it from the backup unit"
+  # systemd's private namespace is "shared,slave": slave means nothing travels back.
+  [[ $(findmnt -no PROPAGATION /) =~ slave|private ]] || die "mounts here would reach the host"
+  cleanup
+  check_space
+  trap 'cleanup_mounts; cleanup || true' EXIT   # any failure below undoes everything
+  local kind target size rest vg lv p dev ds mp mounted
+  # LVM first, ZFS last: files that a database lists are then in the backup too.
+  while read -r kind target size rest; do
+    vg=${target%/*} lv=${target#*/}
+    case $kind in
+      thin) lvcreate -qq -s --addtag "$TAG" -n "$PREFIX$lv" "$target" >/dev/null ;;
+      thick) lvcreate -qq -s --addtag "$TAG" -L "${size}m" -n "$PREFIX$lv" "$target" >/dev/null ;;
+    esac
+  done < <(conf | grep -v '^zfs')
+  while read -r kind target rest; do zfs snapshot -r "$target@$TAG"; done < <(conf | grep '^zfs' || true)
+
+  while read -r kind target size rest; do
+    vg=${target%/*} lv=${target#*/} dev=/dev/$vg/$PREFIX$lv
+    case $kind in
+      thin)
+        lvchange -qq -ay -K "$vg/$PREFIX$lv"
+        mount -t ext4 -o ro "$dev" "$size" ;;
+      thick)
+        mkdir -p "$STAGE/$lv"
+        mount -t ext4 -o ro "$dev" "$STAGE/$lv"
+        for p in $rest; do mount --bind "$STAGE/$lv$p" "$p"; done ;;
+      zfs)
+        # Ask ZFS what is mounted: below a covered parent, mountpoint(1) says no.
+        while IFS=$'\t' read -r ds mp mounted; do
+          [[ $mounted == yes ]] || continue
+          mount -t zfs -o ro "$ds@$TAG" "$mp"
+        done < <(zfs list -H -r -t filesystem -o name,mountpoint,mounted "$target") ;;
+    esac
+  done < <(conf)
+  trap - EXIT
+  watch_pool "$PPID" </dev/null >/dev/null 2>&1 &
+  log "snapshots mounted"
+}
+
+cleanup_mounts() {
+  # Only this namespace's snapshot mounts, newest first.
+  local mp
+  while read -r mp; do umount "$mp" || umount -l "$mp" || true; done \
+    < <(findmnt -rn -o TARGET,SOURCE | grep -E "$PREFIX|duplicacy--nightly--|@$TAG" | cut -d' ' -f1 | tac)
+}
+
+stop() {
+  local bad=0 kind target rest vg lv st
+  while read -r kind target rest; do
+    [[ $kind == thick || $kind == thin ]] || continue
+    vg=${target%/*} lv=${target#*/}
+    # 5th attribute: I/S = invalid snapshot (overflowed). 9th: health.
+    st=$(lvs --noheadings -o lv_attr "$vg/$PREFIX$lv" | tr -d ' ') || { bad=1; continue; }
+    [[ ${st:4:1} == a && ${st:8:1} == - ]] || { log "ERROR: snapshot of $target went bad during the backup ($st)"; bad=1; }
+  done < <(conf)
+  cleanup_mounts
+  cleanup || bad=1
+  (( bad == 0 )) || die "this backup may be incomplete"
+  log "snapshots removed"
+}
+
+case ${1:-} in start) start ;; stop) stop ;; cleanup) cleanup ;; *) die "usage: $0 start|stop|cleanup" ;; esac
