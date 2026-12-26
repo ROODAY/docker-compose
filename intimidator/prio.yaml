@@ -65,7 +65,7 @@ services:
     # Semver release tags (X.Y.Z) of https://github.com/porplehq/velvet, published
     # to https://github.com/orgs/porplehq/packages/container/package/velvet-web.
     # Renovate bumps it.
-    image: ghcr.io/porplehq/velvet-web:0.14.0
+    image: ghcr.io/porplehq/velvet-web:0.15.0
     container_name: prio-web
     restart: unless-stopped
     networks:
