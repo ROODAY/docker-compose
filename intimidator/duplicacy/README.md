@@ -14,11 +14,17 @@ The intimidator filters also back up `/mnt/tank` (except `mnt/tank/backups`) and
 `/mnt/docker` (except `mnt/docker/docker-root`). intimidator is the Proxmox
 host itself (hostname still `pve`).
 
+Velvet's two databases (`/mnt/docker/prio-sync`) are not backed up as they are:
+a copy made while Velvet writes can be corrupt. `pre-backup` first writes
+consistent copies to `/mnt/docker/db-dumps/velvet`, and those are backed up. If
+it fails, the whole backup stops and duplicacy-util emails.
+
 ## Files
 
 | Repo path | Host path | Installed by |
 |-----------|-----------|--------------|
 | `intimidator/duplicacy/filters` | `/.duplicacy/filters` | `install.sh` |
+| `intimidator/duplicacy/pre-backup` | `/.duplicacy/scripts/pre-backup` | `install.sh` |
 | `intimidator/duplicacy/intimidator.yaml` | `/etc/duplicacy-util/intimidator.yaml` | `install.sh` |
 | `intimidator/duplicacy/duplicacy-util.yaml.example` | `/etc/duplicacy-util/duplicacy-util.yaml` | you (SES SMTP credentials) |
 
@@ -28,7 +34,7 @@ password), `/etc/duplicacy-util/duplicacy-util.yaml`, and
 
 ## Install
 
-Needs Duplicacy and the duplicacy-util fork in `/usr/local/bin`, an
+Needs `sqlite3`, Duplicacy and the duplicacy-util fork in `/usr/local/bin`, an
 initialised `/.duplicacy`, and `/etc/duplicacy-util/duplicacy-util.yaml`.
 Put the Kuma push URL in `/etc/default/compose-updater`:
 
@@ -40,7 +46,7 @@ BACKUP_PUSH_URL="https://status.rooday.com/api/push/<push-token>"
 sudo bash intimidator/duplicacy/install.sh
 ```
 
-Re-run `install.sh` after changing `filters` or `intimidator.yaml` here. The push
+Re-run `install.sh` after changing `filters`, `pre-backup` or `intimidator.yaml` here. The push
 goes to the **intimidator backup** monitor in Uptime Kuma, only after a successful run.
 
 ## Run it now
@@ -49,4 +55,16 @@ goes to the **intimidator backup** monitor in Uptime Kuma, only after a successf
 sudo systemctl start intimidator-backup.service     # blocks until the run finishes
 sudo journalctl -u intimidator-backup.service -n 20 --no-pager
 systemctl list-timers intimidator-backup.timer
+```
+
+## Restore Velvet
+
+Restore `mnt/docker/db-dumps/velvet` with Duplicacy, then:
+
+```bash
+docker stop prio-server
+cd /mnt/docker/prio-sync
+sudo rm -f ./*.sqlite3-wal ./*.sqlite3-shm
+sudo install -o 1000 -g 1000 -m 644 /mnt/docker/db-dumps/velvet/*.sqlite3 .
+docker start prio-server
 ```

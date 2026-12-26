@@ -15,6 +15,7 @@
 +mnt/plex/config/*
 +mnt/plex/
 -mnt/docker/docker-root/*
+-mnt/docker/prio-sync/*.sqlite3*
 +mnt/docker/*
 +mnt/
 +opt/*

@@ -1,0 +1,36 @@
+#!/bin/sh
+# Duplicacy runs /.duplicacy/scripts/pre-backup before every `duplicacy backup`,
+# including runs started by duplicacy-util; a non-zero exit aborts the backup.
+# It writes consistent copies of Velvet's two SQLite databases to
+# /mnt/docker/db-dumps/velvet. The live ones and their -wal/-shm are excluded
+# in filters, since copying them mid-write can produce a corrupt backup.
+set -eu
+# The dumps hold password hashes and session tokens.
+umask 077
+
+src=/mnt/docker/prio-sync
+out=/mnt/docker/db-dumps/velvet
+
+mkdir -p "$out"
+chmod 700 "$out"
+
+for db in velvet-server.sqlite3 taskchampion-sync-server.sqlite3; do
+  tmp="$out/$db.tmp"
+  [ -f "$src/$db" ] || { echo "pre-backup: $src/$db not found" >&2; exit 1; }
+  rm -f "$tmp"
+
+  # SQLite's online backup API: safe while Velvet is writing (WAL mode).
+  sqlite3 -bail "$src/$db" ".timeout 30000" ".backup '$tmp'"
+
+  check="$(sqlite3 "$tmp" 'PRAGMA integrity_check;')"
+  if [ "$check" != "ok" ]; then
+    echo "pre-backup: $db dump failed integrity_check: $check" >&2
+    exit 1
+  fi
+  # SQLite chmods new files to 0644 regardless of umask.
+  chmod 600 "$tmp"
+done
+for db in velvet-server.sqlite3 taskchampion-sync-server.sqlite3; do
+  mv -f "$out/$db.tmp" "$out/$db"
+done
+echo "pre-backup: wrote Velvet's databases to $out"

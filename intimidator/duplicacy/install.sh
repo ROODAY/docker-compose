@@ -4,7 +4,7 @@
 #
 #   sudo bash <name>/duplicacy/install.sh
 #
-# Needs, already on the host: /usr/local/bin/duplicacy, the ROODAY fork of
+# Needs, already on the host: sqlite3, /usr/local/bin/duplicacy, the ROODAY fork of
 # /usr/local/bin/duplicacy-util, an initialised /.duplicacy (storage
 # "backblaze"), and /etc/duplicacy-util/duplicacy-util.yaml (from
 # duplicacy-util.yaml.example). BACKUP_PUSH_URL in /etc/default/compose-updater
@@ -23,14 +23,18 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 for b in duplicacy duplicacy-util; do
   [[ -x /usr/local/bin/$b ]] || die "/usr/local/bin/$b is missing"
 done
+command -v sqlite3 >/dev/null || die "sqlite3 is missing"
 [[ -f /.duplicacy/preferences ]] || die "/.duplicacy is not initialised"
 
 install -d -m 700 "$CONF_DIR"
 [[ -f "$CONF_DIR/duplicacy-util.yaml" ]] \
   || die "no $CONF_DIR/duplicacy-util.yaml; create it (chmod 600) from $SCRIPT_DIR/duplicacy-util.yaml.example"
 install -m 600 "$SCRIPT_DIR/$NAME.yaml" "$CONF_DIR/$NAME.yaml"
+# The script before the filters: they leave out what it copies.
+install -d /.duplicacy/scripts
+install -m 755 "$SCRIPT_DIR/pre-backup" /.duplicacy/scripts/pre-backup
 install -m 644 "$SCRIPT_DIR/filters" /.duplicacy/filters
-echo "installed $CONF_DIR/$NAME.yaml and /.duplicacy/filters"
+echo "installed $CONF_DIR/$NAME.yaml, /.duplicacy/filters and /.duplicacy/scripts/pre-backup"
 
 cat >"/etc/systemd/system/$UNIT.service" <<UNIT_EOF
 [Unit]
