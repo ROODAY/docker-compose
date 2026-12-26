@@ -93,7 +93,7 @@ services:
       - traefik.http.routers.wrapperr.tls.certresolver=cloudflare
       - autoheal=true
   synclounge:
-    image: ghcr.io/chrisae9/synclounge:6.4.30
+    image: ghcr.io/chrisae9/synclounge:6.4.31
     container_name: synclounge
     networks:
       - public
