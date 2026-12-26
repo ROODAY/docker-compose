@@ -114,7 +114,7 @@ services:
       - traefik.http.routers.synclounge.tls.certresolver=cloudflare
       - autoheal=true
   requestrr:
-    image: thomst08/requestrr:v2.1.12
+    image: thomst08/requestrr:v2.1.13
     container_name: requestrr
     networks:
       - public
