@@ -104,7 +104,7 @@
       "automerge": false
     },
     {
-      "description": "Immich server and machine-learning ship one release and must stay on the same version. No automerge while intimidator/immich/ort.py patches the v4.0.0 machine-learning image (immich issue #32377).",
+      "description": "Immich server and machine-learning ship one release and must stay on the same version. No automerge while intimidator/immich/ort.py patches the machine-learning image (immich issue #32377).",
       "matchDatasources": ["docker"],
       "matchPackageNames": [
         "ghcr.io/immich-app/immich-server",
