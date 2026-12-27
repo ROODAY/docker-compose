@@ -13,7 +13,7 @@ services:
     user: 1000:1000
     env_file:
       - .env
-    image: ghcr.io/immich-app/immich-server:v4.0.0
+    image: ghcr.io/immich-app/immich-server:v4.0.1
     networks:
       - public
     extends:
@@ -52,14 +52,14 @@ services:
       - public
     # For hardware acceleration, add one of -[armnn, cuda, openvino] to the image tag.
     # Example tag: ${IMMICH_VERSION:-v3.3.6}-cuda
-    image: ghcr.io/immich-app/immich-machine-learning:v4.0.0-cuda
+    image: ghcr.io/immich-app/immich-machine-learning:v4.0.1-cuda
     extends: # uncomment this section for hardware acceleration - see https://immich.app/docs/features/ml-hardware-acceleration
       file: immich.hwaccel.ml.yml
       service: cuda # set to one of [armnn, cuda, openvino, openvino-wsl] for accelerated inference - use the `-wsl` version for WSL2 where applicable
     volumes:
       - ${MODEL_CACHE_LOCATION}:/cache
-      # v4.0.0 file plus a fix for GPU memory growing until jobs fail (immich issue #32377).
-      # It only fits v4.0.0: on an Immich update, drop it if fixed upstream or redo the patch.
+      # v4.0.1 file plus a fix for GPU memory growing until jobs fail (immich issue #32377).
+      # It fits v4.0.0 and v4.0.1 (same ort.py): on any other Immich update, drop it if fixed upstream or redo the patch.
       - ./immich/ort.py:/usr/src/immich_ml/sessions/ort.py:ro
     restart: unless-stopped
     healthcheck:
