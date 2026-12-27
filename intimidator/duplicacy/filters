@@ -11,6 +11,7 @@
 -var/tmp/*
 +var/*
 -mnt/tank/backups/*
+-mnt/tank/nextcloud/updater-*
 +mnt/tank/*
 +mnt/plex/config/*
 +mnt/plex/
