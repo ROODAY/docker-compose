@@ -82,7 +82,8 @@ The import replaces the settings and lists. It skips `/etc/hosts` and the table
 of known devices, although both are in the zip.
 
 **Minecraft.** In the container, as root. Paper downloads its libraries again
-on the first start.
+on the first start. A new container also needs Java 21; the unit file and `rcon`
+are in the tar.
 
 ```bash
 systemctl stop minecraft
