@@ -79,6 +79,42 @@ Get-CimInstance Win32_Service | Where-Object PathName -like '*SpaceEngineersDedi
 
 (Run `-Action Stop` first if one is running, so the world is saved.)
 
+## Backup
+
+`Backup` asks the server to save, waits until that is finished, and copies every
+world (without the server's own `Backup` folders) and the cfg to a Samba share
+on intimidator. It compares checksums and keeps the newest 3 copies. The server
+keeps running. If no new save appears, it logs a warning and copies the last one
+(the server also saves by itself while people play). The host checks that the
+copy is fresh, and the nightly Duplicacy run sends it to B2 (`../guest-backups`).
+
+Make the share first: `install.sh spaceengineers` on the host. Then, in an
+admin PowerShell on the VM, signed in as the account that runs the tasks:
+
+```powershell
+$share = '\\<intimidator's LAN address>\se-backup'
+$inst = '<folder holding SpaceEngineers-Dedicated.cfg>'
+
+# Download se-server.ps1 again (see Install), then store the share's password.
+cmdkey "/add:$($share.Split('\')[2])" /user:se-backup /pass
+
+# Try it once
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\se-tools\se-server.ps1 -Action Backup -InstancePath $inst -Destination $share
+
+# Every night at 01:00 (asks for your Windows password)
+$user = "$env:USERDOMAIN\$env:USERNAME"
+$pw = (Get-Credential $user -Message 'Windows password for the SE backup task').GetNetworkCredential().Password
+Register-ScheduledTask -TaskName 'SE backup' -User $user -Password $pw -RunLevel Highest -Force `
+  -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File C:\se-tools\se-server.ps1 -Action Backup -InstancePath `"$inst`" -Destination $share") `
+  -Trigger (New-ScheduledTaskTrigger -Daily -At 01:00) `
+  -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 45) -StartWhenAvailable)
+Start-ScheduledTask 'SE backup'     # must work from the task too, not only by hand
+```
+
+**Restore.** Stop the server (`-Action Stop`), move the world's folder out of
+`Saves`, copy the one from the backup in, and start the server with
+`Start-ScheduledTask 'SE server start'`. Do the same for the cfg if needed.
+
 ## Stop cleanly at Windows shutdown
 
 A Group Policy shutdown script runs `Stop` (save, then stop) before Windows

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Start, stop, check or update the Space Engineers dedicated server.
+  Start, stop, check, update or back up the Space Engineers dedicated server.
 
 .DESCRIPTION
   Runs on the Windows VM. The server runs headless in console mode
@@ -16,11 +16,12 @@
     se-server.ps1 -Action Update    # if a newer build exists: stop, update, start
     se-server.ps1 -Action Update -Force      # update and restart even if current
     se-server.ps1 -Action Update -Validate   # also verify every installed file
+    se-server.ps1 -Action Backup -Destination \\host\share   # save, then copy worlds and cfg there
 
   Exit code 0 on success, 1 on failure. Log: <InstallDir>\se-server.log.
 #>
 param(
-  [Parameter(Mandatory)] [ValidateSet('Check', 'Start', 'Save', 'Stop', 'Update')] [string] $Action,
+  [Parameter(Mandatory)] [ValidateSet('Check', 'Start', 'Save', 'Stop', 'Update', 'Backup')] [string] $Action,
   [string] $SteamCmd = 'C:\steamcmd\steamcmd.exe',
   [string] $InstallDir = 'C:\seserver',
   # Instance folder holding SpaceEngineers-Dedicated.cfg and the world. Empty
@@ -30,6 +31,8 @@ param(
   [int] $QueryPort = 27016,
   # Optional Uptime Kuma push monitor, pinged after a successful Update run.
   [string] $PushUrl = '',
+  # Backup only: the folder that gets the copies. The newest 3 are kept.
+  [string] $Destination = '',
   [switch] $Force,
   [switch] $Validate
 )
@@ -197,11 +200,92 @@ function Stop-Server {
   if ($clean) { Log 'stopped (saved first)' } else { Log 'stopped (hard stop, no save)' }
 }
 
+function Get-WorldFiles {
+  # Every world, without the server's own Backup folders.
+  $saves = Join-Path $InstancePath 'Saves'
+  Get-ChildItem -LiteralPath $saves -Recurse -File |
+    Where-Object { $_.FullName.Substring($saves.Length) -notmatch '^\\[^\\]+\\Backup\\' }
+}
+
+function Get-WorldState {
+  (Get-WorldFiles | ForEach-Object { '{0}|{1}|{2}' -f $_.FullName, $_.Length, $_.LastWriteTimeUtc.Ticks }) -join "`n"
+}
+
+function Wait-Save([datetime] $Since) {
+  # The save runs in the background. It is done once a world file is newer than
+  # the request and nothing has changed for 10 seconds. False if none comes.
+  $deadline = (Get-Date).AddMinutes(2)
+  $before = Get-WorldState
+  while ((Get-Date) -lt $deadline) {
+    Start-Sleep -Seconds 10
+    $now = Get-WorldState
+    $saved = Get-WorldFiles | Where-Object { $_.Name -eq 'Sandbox.sbc' -and $_.LastWriteTime -ge $Since }
+    if ($saved -and $now -eq $before) { return $true }
+    $before = $now
+  }
+  return $false
+}
+
+function Backup-World {
+  if (-not $InstancePath -or -not $Destination) { throw 'Backup needs -InstancePath and -Destination' }
+  if (-not (Test-Path -LiteralPath $Destination)) { throw "cannot reach $Destination" }
+  if (Get-ServerProcess) {
+    # Without a new save, the last one on disk is still good: the server saves
+    # by itself while people play, and nothing changes while it is paused.
+    $since = (Get-Date).AddSeconds(-2)
+    try {
+      Save-World
+      if (-not (Wait-Save $since)) { Log 'WARNING: no new save appeared; copying the last one' }
+    } catch {
+      Log "WARNING: could not ask for a save ($($_.Exception.Message)); copying the last one"
+    }
+  } else {
+    Log 'server not running; copying the last save'
+  }
+  # -Force: Samba shows names that start with a dot as hidden.
+  Get-ChildItem -LiteralPath $Destination -Directory -Force -Filter '.partial-*' | Remove-Item -Recurse -Force
+  $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+  $partial = Join-Path $Destination ".partial-$stamp"
+  # An autosave during the copy would mix two saves; then copy again.
+  foreach ($try in 1..3) {
+    if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
+    [void](New-Item -ItemType Directory $partial)
+    $state = Get-WorldState
+    $files = @(Get-WorldFiles) + @(Get-Item -LiteralPath (Join-Path $InstancePath 'SpaceEngineers-Dedicated.cfg'))
+    if (-not ($files | Where-Object Name -eq 'Sandbox.sbc')) { throw 'no world found to back up' }
+    try {
+      foreach ($f in $files) {
+        $to = Join-Path $partial $f.FullName.Substring($InstancePath.TrimEnd('\').Length + 1)
+        [void](New-Item -ItemType Directory -Force (Split-Path $to))
+        Copy-Item -LiteralPath $f.FullName -Destination $to
+        if ((Get-FileHash -LiteralPath $f.FullName).Hash -ne (Get-FileHash -LiteralPath $to).Hash) { throw "$($f.Name) differs from its copy" }
+      }
+      Start-Sleep -Seconds 5   # a save that is just starting shows up late
+      $clean = (Get-WorldState) -eq $state
+    } catch {
+      Log "copy failed (try $try): $($_.Exception.Message)"
+      $clean = $false
+    }
+    if ($clean) { break }
+    Log "no clean copy yet (try $try)"
+    if ($try -lt 3) { Start-Sleep -Seconds 30 }
+  }
+  if (-not $clean) { throw 'could not make a clean copy' }
+  Rename-Item -LiteralPath $partial -NewName "se-$stamp"
+  # The host checks the age of this file; the copied ones keep their old dates.
+  Set-Content -LiteralPath (Join-Path $Destination "se-$stamp\backup-ok.txt") -Value (Get-Date -Format o)
+  # Only after a good new copy. Names sort by date.
+  Get-ChildItem -LiteralPath $Destination -Directory -Filter 'se-*' | Sort-Object Name -Descending |
+    Select-Object -Skip 3 | Remove-Item -Recurse -Force
+  Log "backed up $($files.Count) files to $Destination\se-$stamp"
+}
+
 try {
   switch ($Action) {
     'Start' { Start-Server }
     'Save'  { Save-World }
     'Stop'  { Stop-Server }
+    'Backup' { Backup-World }
     'Check' {
       $installed = Get-InstalledBuild
       $latest = Get-LatestBuild
