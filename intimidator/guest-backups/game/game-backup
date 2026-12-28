@@ -12,6 +12,8 @@ umask 077
 NAME="${1:-$(hostname)}"
 DEST="${DEST:-/mnt/backup}"
 ROOT="${ROOT:-}"          # only for tests
+# By its full path: rcon looks for rcon.yaml next to the path it is called by.
+RCON="${RCON:-/usr/local/bin/rcon}"
 KEEP=3
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -23,7 +25,7 @@ partial="$DEST/.partial-$NAME-$stamp.tar"
 work="$(mktemp -d)"
 saving_off=
 cleanup() {
-  if [[ -n "$saving_off" ]]; then rcon -c save-on >/dev/null || true; fi
+  if [[ -n "$saving_off" ]]; then "$RCON" -c save-on >/dev/null || true; fi
   rm -rf -- "$work" "$partial"
 }
 trap cleanup EXIT
@@ -53,7 +55,7 @@ existing() {
 save_off() {
   local try
   for try in {1..12}; do
-    if rcon -c save-off >/dev/null; then return 0; fi
+    if "$RCON" -c save-off >/dev/null; then return 0; fi
     sleep 5
   done
   return 1
@@ -67,7 +69,7 @@ case "$NAME" in
       saving_off=1
       save_off || die "the server does not answer on RCON"
       # Its answer is the proof; the exit code of rcon alone is not.
-      [[ "$(rcon -c "save-all flush")" == *"Saved the game"* ]] || die "the server did not confirm the save"
+      [[ "$("$RCON" -c "save-all flush")" == *"Saved the game"* ]] || die "the server did not confirm the save"
     fi
     # Left out: what Paper downloads again by itself, and logs.
     mapfile -t extra < <(existing usr/local/bin/rcon usr/local/bin/rcon.yaml root/rcon.yaml)
