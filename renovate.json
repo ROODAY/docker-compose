@@ -104,6 +104,13 @@
       "automerge": false
     },
     {
+      "description": "Velvet waits for a merge, so that its data can be backed up first. Server and web ship one release and move in one PR.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/porplehq/velvet-sync", "ghcr.io/porplehq/velvet-web"],
+      "groupName": "velvet",
+      "automerge": false
+    },
+    {
       "description": "Immich server and machine-learning ship one release and must stay on the same version. No automerge while intimidator/immich/ort.py patches the machine-learning image (immich issue #32377).",
       "matchDatasources": ["docker"],
       "matchPackageNames": [
