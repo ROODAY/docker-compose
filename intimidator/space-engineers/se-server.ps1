@@ -204,7 +204,7 @@ function Get-WorldFiles {
   # Every world, without the server's own Backup folders.
   $saves = Join-Path $InstancePath 'Saves'
   Get-ChildItem -LiteralPath $saves -Recurse -File |
-    Where-Object { $_.FullName.Substring($saves.Length) -notmatch '\\Backup\\' }
+    Where-Object { $_.FullName.Substring($saves.Length) -notmatch '^\\[^\\]+\\Backup\\' }
 }
 
 function Get-WorldState {
@@ -213,30 +213,37 @@ function Get-WorldState {
 
 function Wait-Save([datetime] $Since) {
   # The save runs in the background. It is done once a world file is newer than
-  # the request and nothing has changed for 10 seconds.
-  $deadline = (Get-Date).AddMinutes(5)
+  # the request and nothing has changed for 10 seconds. False if none comes.
+  $deadline = (Get-Date).AddMinutes(2)
   $before = Get-WorldState
   while ((Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 10
     $now = Get-WorldState
     $saved = Get-WorldFiles | Where-Object { $_.Name -eq 'Sandbox.sbc' -and $_.LastWriteTime -ge $Since }
-    if ($saved -and $now -eq $before) { return }
+    if ($saved -and $now -eq $before) { return $true }
     $before = $now
   }
-  throw 'the world was not saved within 5 minutes'
+  return $false
 }
 
 function Backup-World {
   if (-not $InstancePath -or -not $Destination) { throw 'Backup needs -InstancePath and -Destination' }
   if (-not (Test-Path -LiteralPath $Destination)) { throw "cannot reach $Destination" }
   if (Get-ServerProcess) {
+    # Without a new save, the last one on disk is still good: the server saves
+    # by itself while people play, and nothing changes while it is paused.
     $since = (Get-Date).AddSeconds(-2)
-    Save-World
-    Wait-Save $since
+    try {
+      Save-World
+      if (-not (Wait-Save $since)) { Log 'WARNING: no new save appeared; copying the last one' }
+    } catch {
+      Log "WARNING: could not ask for a save ($($_.Exception.Message)); copying the last one"
+    }
   } else {
     Log 'server not running; copying the last save'
   }
-  Get-ChildItem -LiteralPath $Destination -Directory -Filter '.partial-*' | Remove-Item -Recurse -Force
+  # -Force: Samba shows names that start with a dot as hidden.
+  Get-ChildItem -LiteralPath $Destination -Directory -Force -Filter '.partial-*' | Remove-Item -Recurse -Force
   $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
   $partial = Join-Path $Destination ".partial-$stamp"
   # An autosave during the copy would mix two saves; then copy again.
@@ -253,6 +260,7 @@ function Backup-World {
         Copy-Item -LiteralPath $f.FullName -Destination $to
         if ((Get-FileHash -LiteralPath $f.FullName).Hash -ne (Get-FileHash -LiteralPath $to).Hash) { throw "$($f.Name) differs from its copy" }
       }
+      Start-Sleep -Seconds 5   # a save that is just starting shows up late
       $clean = (Get-WorldState) -eq $state
     } catch {
       Log "copy failed (try $try): $($_.Exception.Message)"
@@ -263,9 +271,9 @@ function Backup-World {
     if ($try -lt 3) { Start-Sleep -Seconds 30 }
   }
   if (-not $clean) { throw 'could not make a clean copy' }
-  # The host checks the age of this file; the copied ones keep their old dates.
-  Set-Content -LiteralPath (Join-Path $partial 'backup-ok.txt') -Value (Get-Date -Format o)
   Rename-Item -LiteralPath $partial -NewName "se-$stamp"
+  # The host checks the age of this file; the copied ones keep their old dates.
+  Set-Content -LiteralPath (Join-Path $Destination "se-$stamp\backup-ok.txt") -Value (Get-Date -Format o)
   # Only after a good new copy. Names sort by date.
   Get-ChildItem -LiteralPath $Destination -Directory -Filter 'se-*' | Sort-Object Name -Descending |
     Select-Object -Skip 3 | Remove-Item -Recurse -Force

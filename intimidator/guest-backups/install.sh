@@ -88,11 +88,15 @@ case "${1:-}" in
     id -u se-backup >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin se-backup
     install -d -m 700 -o se-backup -g se-backup "$BACKUPS/spaceengineers"
     smb=/etc/samba/smb.conf
+    # The password is stored on the game VM, so keep this user out of every other
+    # share. A share setting under [global] is the default for all shares.
     if grep -q '^\[se-backup\]' "$smb"; then
       echo "$smb already has the share"
     else
       new="$(mktemp)"
-      cat "$smb" "$SCRIPT_DIR/se-backup.smb.conf" >"$new"
+      ! grep -qi '^[[:space:]]*invalid users' "$smb" || die "$smb already uses 'invalid users'; add the share by hand"
+      grep -q '^\[global\]' "$smb" || die "$smb has no [global] section"
+      { sed '0,/^\[global\]/s//[global]\n   invalid users = se-backup/' "$smb"; cat "$SCRIPT_DIR/se-backup.smb.conf"; } >"$new"
       testparm -s "$new" >/dev/null 2>&1 || die "the new Samba config is not valid; $smb is unchanged"
       cp -p "$smb" "$smb.before-se-backup"
       cat "$new" >"$smb"

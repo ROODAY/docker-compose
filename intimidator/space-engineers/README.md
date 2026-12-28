@@ -81,11 +81,12 @@ Get-CimInstance Win32_Service | Where-Object PathName -like '*SpaceEngineersDedi
 
 ## Backup
 
-`Backup` saves the world, waits until the save is finished, and copies every
+`Backup` asks the server to save, waits until that is finished, and copies every
 world (without the server's own `Backup` folders) and the cfg to a Samba share
 on intimidator. It compares checksums and keeps the newest 3 copies. The server
-keeps running. The host checks that the copy is fresh, and the nightly
-Duplicacy run sends it to B2 (`../guest-backups`).
+keeps running. If no new save appears, it logs a warning and copies the last one
+(the server also saves by itself while people play). The host checks that the
+copy is fresh, and the nightly Duplicacy run sends it to B2 (`../guest-backups`).
 
 Make the share first: `install.sh spaceengineers` on the host. Then, in an
 admin PowerShell on the VM, signed in as the account that runs the tasks:
@@ -95,7 +96,7 @@ $share = '\\<intimidator's LAN address>\se-backup'
 $inst = '<folder holding SpaceEngineers-Dedicated.cfg>'
 
 # Download se-server.ps1 again (see Install), then store the share's password.
-cmdkey /add:($share.Split('\')[2]) /user:se-backup /pass
+cmdkey "/add:$($share.Split('\')[2])" /user:se-backup /pass
 
 # Try it once
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\se-tools\se-server.ps1 -Action Backup -InstancePath $inst -Destination $share
