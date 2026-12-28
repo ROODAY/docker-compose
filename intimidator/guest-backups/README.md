@@ -4,29 +4,46 @@ Guests keep their live data on their own disk. Each night they write a finished
 copy to a folder on `tank`, mounted from the host, and the nightly Duplicacy
 run (`../duplicacy`) sends it to B2. Each guest sees only its own folder.
 
-| Guest | Copy | Folder on the host | When |
-|---|---|---|---|
-| 104 pihole | Teleporter zip: settings, lists, groups, clients | `/mnt/tank/guest-backups/pihole` | 01:15, newest 3 kept |
+| Guest | Copy | When |
+|---|---|---|
+| 104 pihole | Teleporter zip: settings, lists, groups, clients | 01:15 |
+| 105 minecraft | tar of `/opt/minecraft`, without logs and what Paper downloads itself | 01:20 |
+| 106 gmod | tar of the start scripts and, from `garrysmod`, `addons`, `cfg`, `data`, `settings`, `lua`, `gamemodes`, `maps` and `sv.db` | 01:20 |
 
-Pi-hole's query history, downloaded blocklists, TLS certificate and Tailscale
-identity are left out. The zip holds the web password's hash and device names.
+The copies are in `/mnt/tank/guest-backups/<guest>` on the host, newest 3 kept.
+They hold secrets: Pi-hole's password hash, the RCON password, GMod's Steam
+token.
+
+Minecraft's saving is turned off for the moment of the copy. The game servers
+stay up. Pi-hole's query history and downloaded blocklists, and GMod's game
+files and workshop addons, are left out.
+
+**Exception:** Harmony's uploaded files live on `tank` (`harmony-storage`), too
+big for its own disk. The nightly backup reads them from a ZFS snapshot.
+Harmony's own job writes its database copies to `harmony-backups` at 03:00.
 
 ## A missing mount must not stop the guest
 
-A normal Proxmox mount point (`mp0`) stops a container from starting when the
-host's folder is missing. So the mount is a raw LXC entry with `optional`: the
-container starts without it, the backup job refuses to run, and the check below
-alerts. Once `tank` is back, restart the container to get the mount again.
+- **Containers:** a normal Proxmox mount point (`mp0`) stops a container from
+  starting when the host's folder is missing. So the mount is a raw LXC entry
+  with `optional`: the container starts without it, the backup job refuses to
+  run, and the check below alerts.
+- **Harmony (VM):** Proxmox won't start a VM when a virtiofs folder is missing.
+  `lock-standins.sh` puts empty, locked folders on the host's own disk,
+  underneath where `tank` is mounted. Without `tank`, the VM starts with those,
+  uploaded files are unavailable, and nothing can be written to the wrong disk.
+
+Once `tank` is back, restart the guest to get the mount again.
 
 ## Alerts
 
-`guest-backup-check.timer` runs hourly on the host. It pushes DOWN to a Kuma
-push monitor, saying why, when a dataset on `tank` is not mounted or a guest's
-newest copy is missing, empty or over 26 hours old. `guests.conf` lists the
-guests.
+`guest-backup-check.timer` runs hourly on the host. It pushes DOWN to the Kuma
+push monitor `guest backups`, saying why, when a dataset on `tank` is not
+mounted or a newest copy is missing, empty or too old. `guests.conf` lists the
+copies, Harmony's and Home Assistant's included.
 
-Create a push monitor named `guest backups` with heartbeat interval 7200 s (two
-runs) and no retries, and put its URL in `/etc/default/compose-updater`:
+The monitor has heartbeat interval 7200 s (two runs) and no retries. Its URL is
+in `/etc/default/compose-updater`:
 
 ```
 GUEST_BACKUP_PUSH_URL="https://status.rooday.com/api/push/<push-token>"
@@ -34,38 +51,25 @@ GUEST_BACKUP_PUSH_URL="https://status.rooday.com/api/push/<push-token>"
 
 ## Install
 
-On the host. A merge alone installs nothing; re-run `install.sh` after changes.
+On the host. A merge alone installs nothing; re-run after changes. GUEST is
+`pihole`, `minecraft` or `gmod`.
 
-1. Add the mount to the container, then restart it (DNS is down meanwhile).
-   The line must come before any `[snapshot]` section in the file.
+```bash
+sudo bash intimidator/guest-backups/install.sh mount GUEST   # restarts the container if the mount is new
+sudo bash intimidator/guest-backups/install.sh GUEST         # then make the first copy, with the command it prints
+sudo bash intimidator/guest-backups/install.sh harmony
+sudo bash intimidator/guest-backups/install.sh check         # last: it is DOWN until every copy exists
+sudo systemctl start guest-backup-check.service
+sudo journalctl -u guest-backup-check.service -n 5 --no-pager
+```
 
-   ```bash
-   echo 'lxc.mount.entry: /mnt/tank/guest-backups/pihole mnt/backup none bind,optional,create=dir 0 0' | sudo tee -a /etc/pve/lxc/104.conf
-   sudo pct reboot 104
-   sudo pct exec 104 -- mountpoint /mnt/backup
-   ```
+## Restore
 
-2. Install the job and make the first copy:
+Take a copy from the folder above, or an older one from B2 (see Restore in
+`../duplicacy/README.md`). Unpack it in a scratch folder first and look at it.
 
-   ```bash
-   sudo bash intimidator/guest-backups/install.sh pihole
-   sudo pct exec 104 -- systemctl start pihole-backup.service
-   sudo ls -la /mnt/tank/guest-backups/pihole
-   ```
-
-3. Install the check and run it once:
-
-   ```bash
-   sudo bash intimidator/guest-backups/install.sh check
-   sudo systemctl start guest-backup-check.service
-   sudo journalctl -u guest-backup-check.service -n 5 --no-pager
-   ```
-
-## Restore Pi-hole
-
-Take a zip from the folder above, or an older one from B2 (see Restore in
-`../duplicacy/README.md`). In Pi-hole's web interface: Settings > Teleporter >
-import. Or in the container, as root:
+**Pi-hole.** In its web interface: Settings > Teleporter > import. Or in the
+container, as root:
 
 ```bash
 pihole-FTL --teleporter <file>.zip
@@ -76,3 +80,23 @@ pihole updateGravity     # downloads the blocklists again
 
 The import replaces the settings and lists. It skips `/etc/hosts` and the table
 of known devices, although both are in the zip.
+
+**Minecraft.** In the container, as root. Paper downloads its libraries again
+on the first start.
+
+```bash
+systemctl stop minecraft
+mv /opt/minecraft /opt/minecraft.broken
+tar -xpf /mnt/backup/minecraft-<date>.tar -C /
+systemctl daemon-reload && systemctl start minecraft
+```
+
+**GMod.** In the container, as root. On a new container, first install the
+server with steamcmd into `/home/steam/gmod`, as user `steam`. The tar replaces
+files but deletes none.
+
+```bash
+systemctl stop gmod
+tar -xpf /mnt/backup/gmod-<date>.tar -C /
+systemctl daemon-reload && systemctl start gmod
+```

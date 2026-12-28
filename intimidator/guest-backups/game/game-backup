@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Runs inside the minecraft and gmod containers, as root, every night: packs the
+# files worth keeping into one tar, checks it, and moves it to the folder
+# mounted from the host. Keeps the newest $KEEP copies. The tar is not
+# compressed, so Duplicacy stores only what changed.
+#
+# The mount is optional, so the container starts without it. Then this fails,
+# rather than writing to the container's own disk, and the host's check alerts.
+set -euo pipefail
+umask 077
+
+NAME="${1:-$(hostname)}"
+DEST="${DEST:-/mnt/backup}"
+ROOT="${ROOT:-/}"
+KEEP=3
+
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+mountpoint -q "$DEST" || die "$DEST is not mounted; no backup made"
+
+stamp="$(date +%Y%m%d-%H%M%S)"
+partial="$DEST/.partial-$NAME-$stamp.tar"
+work="$(mktemp -d)"
+saving_off=
+cleanup() {
+  if [[ -n "$saving_off" ]]; then rcon -c save-on >/dev/null || true; fi
+  rm -rf -- "$work" "$partial"
+}
+trap cleanup EXIT
+rm -f -- "$DEST"/.partial-*
+
+# tar exits 1 when a file changed while it was read; then the copy is no good.
+pack() {
+  local try
+  for try in 1 2 3; do
+    if tar -cf "$partial" "$@"; then return 0; fi
+    echo "a file changed during the copy (try $try)" >&2
+    sleep 5
+  done
+  die "could not make a clean copy"
+}
+
+case "$NAME" in
+  minecraft)
+    # Stop writing the world while it is copied. The unit's ExecStopPost turns
+    # saving back on as well, in case this is killed. A stopped server needs none of it.
+    if systemctl is-active -q minecraft.service; then
+      saving_off=1
+      rcon -c save-off >/dev/null || die "the server does not answer on RCON"
+      rcon -c "save-all flush" >/dev/null || die "the server could not save"
+    fi
+    # Left out: what Paper downloads again by itself, and logs.
+    pack -C "$ROOT" \
+      --exclude=opt/minecraft/cache --exclude=opt/minecraft/libraries \
+      --exclude=opt/minecraft/versions --exclude=opt/minecraft/logs \
+      opt/minecraft etc/systemd/system/minecraft.service
+    must_have=(opt/minecraft/world/level.dat opt/minecraft/server.properties)
+    ;;
+  gmod)
+    # sv.db is in use, so SQLite makes the copy.
+    mkdir -p "$work/home/steam/gmod/garrysmod"
+    python3 - "$ROOT/home/steam/gmod/garrysmod/sv.db" "$work/home/steam/gmod/garrysmod/sv.db" <<'PY'
+import sqlite3, sys
+src = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True, timeout=30)
+dst = sqlite3.connect(sys.argv[2])
+src.backup(dst)
+result = dst.execute("PRAGMA integrity_check").fetchone()[0]
+sys.exit(None if result == "ok" else f"sv.db is damaged: {result}")
+PY
+    chown --reference="$ROOT/home/steam/gmod/garrysmod/sv.db" "$work/home/steam/gmod/garrysmod/sv.db"
+    chmod --reference="$ROOT/home/steam/gmod/garrysmod/sv.db" "$work/home/steam/gmod/garrysmod/sv.db"
+    # Left out: game files and workshop addons, which steamcmd and the workshop
+    # collection in run_gmod.sh bring back.
+    g=home/steam/gmod/garrysmod
+    pack -C "$ROOT" home/steam/run_gmod.sh home/steam/update_gmod.sh home/steam/weapon_ttt_knife.lua \
+      etc/systemd/system/gmod.service etc/systemd/system/gmod-restart.service etc/systemd/system/gmod-restart.timer \
+      "$g/addons" "$g/cfg" "$g/data" "$g/settings" "$g/lua" "$g/gamemodes" "$g/maps" \
+      -C "$work" "$g/sv.db"
+    must_have=("$g/sv.db" "$g/data/ulib/users.txt" home/steam/run_gmod.sh)
+    ;;
+  *) die "no backup defined for $NAME" ;;
+esac
+
+tar -tf "$partial" >"$work/list" || die "the tar is damaged"
+for f in "${must_have[@]}"; do grep -qxF -- "$f" "$work/list" || die "$f is not in the copy"; done
+sync -- "$partial"
+mv -- "$partial" "$DEST/$NAME-$stamp.tar"
+
+# Only after a good new copy. Names sort by date.
+shopt -s nullglob
+copies=("$DEST/$NAME"-*.tar)
+for ((i = 0; i < ${#copies[@]} - KEEP; i++)); do rm -f -- "${copies[i]}"; done
+
+echo "saved $DEST/$NAME-$stamp.tar ($(wc -l <"$work/list") files)"
