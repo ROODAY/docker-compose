@@ -8,11 +8,12 @@ run (`../duplicacy`) sends it to B2. Each guest sees only its own folder.
 |---|---|---|
 | 104 pihole | Teleporter zip: settings, lists, groups, clients | 01:15 |
 | 105 minecraft | tar of `/opt/minecraft`, without logs and what Paper downloads itself | 01:20 |
+| 100 spaceengineers (VM) | every world and the server cfg, as plain files, over Samba | 01:00 |
 | 106 gmod | tar of the start scripts and, from `garrysmod`, `addons`, `cfg`, `data`, `settings`, `lua`, `gamemodes`, `maps` and `sv.db` | 01:20 |
 
 The copies are in `/mnt/tank/guest-backups/<guest>` on the host, newest 3 kept.
 They hold secrets: Pi-hole's password hash, the RCON password, GMod's Steam
-token.
+token, Space Engineers' Remote API key.
 
 Minecraft's saving is turned off for the moment of the copy. The game servers
 stay up. Pi-hole's query history and downloaded blocklists, and GMod's game
@@ -32,6 +33,8 @@ Harmony's own job writes its database copies to `harmony-backups` at 03:00.
   `lock-standins.sh` puts empty, locked folders on the host's own disk,
   underneath where `tank` is mounted. Without `tank`, the VM starts with those,
   uploaded files are unavailable, and nothing can be written to the wrong disk.
+- **Space Engineers (VM):** the share is used only during the backup, so
+  nothing depends on it.
 
 Once `tank` is back, restart the guest to get the mount again.
 
@@ -58,6 +61,7 @@ On the host. A merge alone installs nothing; re-run after changes. GUEST is
 sudo bash intimidator/guest-backups/install.sh mount GUEST   # restarts the container if the mount is new
 sudo bash intimidator/guest-backups/install.sh GUEST         # then make the first copy, with the command it prints
 sudo bash intimidator/guest-backups/install.sh harmony
+sudo bash intimidator/guest-backups/install.sh spaceengineers   # then see ../space-engineers/README.md
 sudo bash intimidator/guest-backups/install.sh check         # last: it is DOWN until every copy exists
 sudo systemctl start guest-backup-check.service
 sudo journalctl -u guest-backup-check.service -n 5 --no-pager
@@ -101,3 +105,5 @@ systemctl stop gmod
 tar -xpf /mnt/backup/gmod-<date>.tar -C /
 systemctl daemon-reload && systemctl start gmod
 ```
+
+**Space Engineers.** See `../space-engineers/README.md`.
