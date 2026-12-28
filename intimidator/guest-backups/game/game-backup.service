@@ -3,7 +3,7 @@ Description=Copy the game server's data to the folder mounted from the host
 
 [Service]
 Type=oneshot
-# rcon reads its settings from here.
+# As in the cron job where rcon was already in use.
 WorkingDirectory=/root
 Environment=HOME=/root
 ExecStart=/usr/local/sbin/game-backup
