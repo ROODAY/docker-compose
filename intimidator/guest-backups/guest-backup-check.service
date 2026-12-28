@@ -1,0 +1,10 @@
+[Unit]
+Description=Check that the guests' backup copies on tank are fresh
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/default/compose-updater
+ExecStart=/usr/local/sbin/guest-backup-check
+TimeoutStartSec=5min

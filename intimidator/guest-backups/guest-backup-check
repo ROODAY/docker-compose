@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Runs on the host, as root, every hour. Reports to an Uptime Kuma push monitor:
+# DOWN when a ZFS folder on tank is not mounted, or when a guest's newest copy
+# is missing, empty or too old; UP otherwise. If this stops running, the monitor
+# goes DOWN by itself.
+#
+# The push URL is host-local, in /etc/default/compose-updater:
+#   GUEST_BACKUP_PUSH_URL="https://status.rooday.com/api/push/<push-token>"
+set -euo pipefail
+
+CONF="${CONF:-/etc/guest-backup-check.conf}"
+POOL=tank
+
+problems=()
+fresh=()
+
+# canmount=on leaves out datasets that are not meant to be mounted.
+if datasets="$(zfs list -H -r -t filesystem -o name,canmount,mounted "$POOL" 2>&1)"; then
+  while read -r name canmount mounted; do
+    if [[ "$canmount" == on && "$mounted" != yes ]]; then problems+=("$name is not mounted"); fi
+  done <<<"$datasets"
+else
+  problems+=("$POOL is not available")
+fi
+
+while read -r name folder pattern hours; do
+  [[ -n "$name" && "$name" != \#* ]] || continue
+  if [[ -n "$(find "$folder" -maxdepth 1 -type f -name "$pattern" -size +0 -mmin "-$((hours * 60))" -print -quit 2>/dev/null)" ]]; then
+    fresh+=("$name")
+  else
+    problems+=("$name has no copy newer than ${hours}h")
+  fi
+done <"$CONF"
+
+if ((${#problems[@]})); then
+  status=down
+  msg="$(printf '%s; ' "${problems[@]}")"
+  msg="${msg%; }"
+else
+  status=up
+  msg="ok: ${fresh[*]}"
+fi
+echo "$status: $msg"
+
+if [[ -z "${GUEST_BACKUP_PUSH_URL:-}" ]]; then
+  echo "GUEST_BACKUP_PUSH_URL is unset; not reporting" >&2
+  exit 0
+fi
+curl -fsS --max-time 20 --retry 3 --retry-delay 5 --retry-connrefused -G "$GUEST_BACKUP_PUSH_URL" \
+  --data-urlencode "status=$status" --data-urlencode "msg=$msg" >/dev/null
