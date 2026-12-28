@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly export of Pi-hole's settings
+
+# Before the host's Duplicacy run at 02:00, which sends the copy to B2.
+[Timer]
+OnCalendar=*-*-* 01:15:00
+Persistent=true
+Unit=pihole-backup.service
+
+[Install]
+WantedBy=timers.target

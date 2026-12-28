@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Runs inside the Pi-hole container, as root, every night: exports Pi-hole's
+# settings and lists (a Teleporter zip), checks the export, and moves it to the
+# folder mounted from the host. Keeps the newest $KEEP copies.
+#
+# The mount is optional, so Pi-hole starts without it. Then this fails, rather
+# than writing to the container's own disk, and the host's check alerts.
+set -euo pipefail
+umask 077
+
+DEST="${DEST:-/mnt/backup}"
+KEEP=3
+
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+mountpoint -q "$DEST" || die "$DEST is not mounted; no backup made"
+
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+mkdir "$work/export" "$work/check"
+
+# As pihole, so that root never writes to Pi-hole's own files.
+chmod 711 "$work"
+chown pihole:pihole "$work/export"
+(cd "$work/export" && runuser -u pihole -- pihole-FTL --teleporter)
+
+shopt -s nullglob
+zips=("$work"/export/*.zip)
+((${#zips[@]} == 1)) || die "expected one export, found ${#zips[@]}"
+zip="${zips[0]}"
+
+unzip -q "$zip" -d "$work/check" || die "the export is not a valid zip"
+[[ -s "$work/check/etc/pihole/pihole.toml" ]] || die "no pihole.toml in the export"
+for db in gravity.db pihole-FTL.db; do
+  file="$work/check/etc/pihole/$db"
+  [[ -s "$file" ]] || die "no $db in the export"
+  [[ "$(pihole-FTL sqlite3 -ni "$file" 'PRAGMA integrity_check;')" == ok ]] || die "$db in the export is damaged"
+done
+
+name="pihole-$(date +%Y%m%d-%H%M%S).zip"
+rm -f -- "$DEST"/.partial-*
+cp -- "$zip" "$DEST/.partial-$name"
+sync -- "$DEST/.partial-$name"
+cmp -s -- "$zip" "$DEST/.partial-$name" || die "the copy in $DEST differs from the export"
+mv -- "$DEST/.partial-$name" "$DEST/$name"
+
+# Only after a good new copy. Names sort by date.
+copies=("$DEST"/pihole-*.zip)
+for ((i = 0; i < ${#copies[@]} - KEEP; i++)); do rm -f -- "${copies[i]}"; done
+
+echo "saved $DEST/$name"
