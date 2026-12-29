@@ -41,104 +41,6 @@ services:
       - traefik.http.routers.plex.entrypoints=websecure
       - traefik.http.routers.plex.tls.certresolver=cloudflare
       - autoheal=true
-  tautulli:
-    image: lscr.io/linuxserver/tautulli:v2.19.2-ls257
-    container_name: tautulli
-    networks:
-      - public
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Los_Angeles
-    volumes:
-      - ${BASE_DOCKER_VOLUME_PATH}/tautulli:/config
-    restart: unless-stopped
-    healthcheck:
-      <<: *healthcheck
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8181/status"]
-    labels:
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.tautulli.rule=Host(`tautulli.intimidator.rooday.com`)
-      - traefik.http.services.tautulli.loadbalancer.server.port=8181
-      - traefik.http.routers.tautulli.entrypoints=websecure
-      - traefik.http.routers.tautulli.tls.certresolver=cloudflare
-      - autoheal=true
-  # Year-in-review for Plex users. Reads plays from both Tautullis (this host's
-  # over the docker network, engager's by its public URL); Tautulli servers and
-  # API keys are set in the /admin page and stored in config.json, not here.
-  wrapperr:
-    image: ghcr.io/aunefyren/wrapperr:v3.4.1
-    container_name: wrapperr
-    networks:
-      - public
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TIMEZONE=America/Los_Angeles
-      - PLEX_AUTH=true
-      - APPLICATION_URL=https://wrapperr.intimidator.rooday.com
-    volumes:
-      - ${BASE_DOCKER_VOLUME_PATH}/wrapperr:/app/config
-    restart: unless-stopped
-    healthcheck:
-      <<: *healthcheck
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8282/"]
-    labels:
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.wrapperr.rule=Host(`wrapperr.intimidator.rooday.com`)
-      - traefik.http.services.wrapperr.loadbalancer.server.port=8282
-      - traefik.http.routers.wrapperr.entrypoints=websecure
-      - traefik.http.routers.wrapperr.tls.certresolver=cloudflare
-      - autoheal=true
-  synclounge:
-    image: ghcr.io/chrisae9/synclounge:6.4.31
-    container_name: synclounge
-    networks:
-      - public
-    environment:
-      - 'AUTHENTICATION={"mechanism":"plex","type":["server"],"authorized":[${SYNCLOUNGE_AUTH_LIST}]}'
-      - PUBLIC_ORIGIN=https://synclounge.rooday.com
-      - TRUST_PROXY=uniquelocal
-      - ROOM_STATE_PATH=/data/private/room-state.json
-    volumes:
-      - ${BASE_DOCKER_VOLUME_PATH}/synclounge:/data
-    restart: unless-stopped
-    labels:
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.synclounge.rule=Host(`synclounge.rooday.com`)
-      - traefik.http.services.synclounge.loadbalancer.server.port=8088
-      - traefik.http.routers.synclounge.entrypoints=websecure
-      - traefik.http.routers.synclounge.tls.certresolver=cloudflare
-      - autoheal=true
-  requestrr:
-    image: thomst08/requestrr:v2.1.13
-    container_name: requestrr
-    networks:
-      - public
-      - private
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Los_Angeles
-    volumes:
-      - ${BASE_DOCKER_VOLUME_PATH}/requestrr:/root/config
-    restart: unless-stopped
-    # The image has neither curl nor wget, so bash checks the port accepts.
-    healthcheck:
-      <<: *healthcheck
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/4545"]
-    labels:
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.requestrr.rule=Host(`requestrr.intimidator.rooday.com`)
-      - traefik.http.services.requestrr.loadbalancer.server.port=4545
-      - traefik.http.routers.requestrr.entrypoints=websecure
-      - traefik.http.routers.requestrr.tls.certresolver=cloudflare
-      - traefik.docker.network=public
-      - autoheal=true
   librespeed:
     image: lscr.io/linuxserver/librespeed:v6.3.3-ls310
     container_name: librespeed
@@ -162,30 +64,10 @@ services:
       - traefik.http.services.librespeed.loadbalancer.server.port=80
       - traefik.http.routers.librespeed.entrypoints=websecure
       - traefik.http.routers.librespeed.tls.certresolver=cloudflare
-      - autoheal=true
-  troddit:
-    image: bsyed/troddit@sha256:696350e536fabf1f28ac5baeffee4ca8c33fae9b91907a4ceb51552e51c27fea
-    container_name: troddit
-    networks:
-      - public
-    environment:
-      - CLIENT_ID=${TRODDIT_CLIENT_ID}
-      - CLIENT_SECRET=${TRODDIT_CLIENT_SECRET}
-      - REDDIT_REDIRECT=${TRODDIT_REDDIT_REDIRECT}
-      - NEXTAUTH_SECRET=${TRODDIT_NEXTAUTH_SECRET}
-      - NEXTAUTH_URL=${TRODDIT_NEXTAUTH_URL}
-      - SIGNING_PRIVATE_KEY=${TRODDIT_SIGNING_PRIVATE_KEY}
-    restart: unless-stopped
-    healthcheck:
-      <<: *healthcheck
-      test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:3000/"]
-    labels:
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.troddit.rule=Host(`troddit.rooday.com`)
-      - traefik.http.services.troddit.loadbalancer.server.port=3000
-      - traefik.http.routers.troddit.entrypoints=websecure
-      - traefik.http.routers.troddit.tls.certresolver=cloudflare
+      # Login, so strangers cannot use up the home connection.
+      - traefik.http.routers.librespeed.middlewares=librespeed-auth
+      - traefik.http.middlewares.librespeed-auth.basicauth.users=${TRAEFIK_AUTH}
+      - traefik.http.middlewares.librespeed-auth.basicauth.removeheader=true
       - autoheal=true
   tandoor_db:
     restart: unless-stopped
@@ -283,37 +165,6 @@ services:
       <<: *healthcheck
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       start_period: 120s
-  calibre-web:
-    # was v5.7.2-ls1 (a December 2020 build)
-    image: lscr.io/linuxserver/calibre-web:0.6.28-ls416
-    container_name: calibre-web
-    networks:
-      - public
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Los_Angeles
-      - DOCKER_MODS=linuxserver/mods:universal-calibre #optional
-      - OAUTHLIB_RELAX_TOKEN_SCOPE=1 #optional
-    volumes:
-      - ${BASE_DOCKER_VOLUME_PATH}/calibre-web:/config
-      - /mnt/tank/fuse/media/books:/books
-    ports:
-      - 8083:8083
-    restart: unless-stopped
-    # The universal-calibre mod installs on every start, before the app listens.
-    healthcheck:
-      <<: *healthcheck
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8083/"]
-      start_period: 300s
-    labels:
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.calibre-web.rule=Host(`calibre.intimidator.rooday.com`)
-      - traefik.http.services.calibre-web.loadbalancer.server.port=8083
-      - traefik.http.routers.calibre-web.entrypoints=websecure
-      - traefik.http.routers.calibre-web.tls.certresolver=cloudflare
-      - autoheal=true
   plexautolanguages:
     image: ghcr.io/journeydocker/plex-auto-languages:1.6.1
     container_name: PlexAutoLanguages

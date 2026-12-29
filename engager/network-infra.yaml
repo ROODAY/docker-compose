@@ -166,7 +166,6 @@ services:
       - CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN}
     command:
       - --accesslog=true
-      - --api
       - --providers.docker=true
       # Read-only Docker API through traefik-socket-proxy, not the raw socket:
       # this proxy faces the internet, and the raw socket is root on the host.
@@ -202,12 +201,6 @@ services:
     labels:
       - traefik.enable=true
       - exposure=public
-      - traefik.http.routers.traefik.rule=Host(`traefik.engager.rooday.com`)
-      - traefik.http.routers.traefik.service=api@internal
-      - traefik.http.routers.traefik.entrypoints=websecure
-      - traefik.http.routers.traefik.tls.certresolver=cloudflare
-      - traefik.http.routers.traefik.middlewares=myauth
-      - traefik.http.middlewares.myauth.basicauth.users=${TRAEFIK_BASIC_AUTH}
       # ErsatzTV channel logos and posters, and nothing else. Defined here, not
       # on ersatztv: that container is not exposure=public, so its UI stays on
       # traefik-ts. Plex's guide loads each XMLTV logo URL in the viewer's

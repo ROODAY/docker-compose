@@ -355,3 +355,33 @@ services:
       - traefik.http.routers.legitifiarr.entrypoints=websecure
       - traefik.http.routers.legitifiarr.tls.certresolver=cloudflare
       - autoheal=true
+  tautulli:
+    image: lscr.io/linuxserver/tautulli:v2.19.2-ls257
+    container_name: tautulli
+    # public: reaches Plex by container name. private: traefik-ts serves the UI
+    # on the tailnet only.
+    networks:
+      - public
+      - private
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/New_York
+      - DOCKER_MODS=ghcr.io/gilbn/theme.park:tautulli
+      - TP_THEME=dracula
+    volumes:
+      - ./data/tautulli:/config
+    ports:
+      - 8181:8181
+    restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8181/status"]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=private
+      - traefik.http.routers.tautulli.rule=Host(`tautulli.engager.ts.rooday.com`)
+      - traefik.http.services.tautulli.loadbalancer.server.port=8181
+      - traefik.http.routers.tautulli.entrypoints=websecure
+      - traefik.http.routers.tautulli.tls.certresolver=cloudflare
+      - autoheal=true

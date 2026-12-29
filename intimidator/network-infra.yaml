@@ -167,7 +167,6 @@ services:
       - LEGO_DISABLE_CNAME_SUPPORT=true
     command:
       - --accesslog=true
-      - --api
       - --providers.docker=true
       # Read-only Docker API through traefik-socket-proxy, not the raw socket:
       # this proxy faces the internet, and the raw socket is root on the host.
@@ -209,13 +208,6 @@ services:
     labels:
       - traefik.enable=true
       - exposure=public
-      - traefik.http.routers.traefik.rule=Host(`traefik.intimidator.rooday.com`)
-      - traefik.http.services.traefik.loadbalancer.server.port=8080
-      - traefik.http.routers.traefik.service=api@internal
-      - traefik.http.routers.traefik.entrypoints=websecure
-      - traefik.http.routers.traefik.tls.certresolver=cloudflare
-      - traefik.http.routers.traefik.middlewares=myauth
-      - traefik.http.middlewares.myauth.basicauth.users=${TRAEFIK_AUTH}
       # Nextcloud Reverse Proxy
       - traefik.http.routers.nextcloud.rule=Host(`nextcloud.rooday.com`)
       - traefik.http.routers.nextcloud.entrypoints=websecure

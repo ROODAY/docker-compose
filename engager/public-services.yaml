@@ -54,33 +54,6 @@ services:
     # No healthcheck: kometa is a scheduler with no endpoint to probe.
     labels:
       - traefik.enable=false
-  tautulli:
-    image: lscr.io/linuxserver/tautulli:v2.19.2-ls257
-    container_name: tautulli
-    networks:
-      - public
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/New_York
-      - DOCKER_MODS=ghcr.io/gilbn/theme.park:tautulli
-      - TP_THEME=dracula
-    volumes:
-      - ./data/tautulli:/config
-    ports:
-      - 8181:8181
-    restart: unless-stopped
-    healthcheck:
-      <<: *healthcheck
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8181/status"]
-    labels:
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.tautulli.rule=Host(`tautulli.engager.rooday.com`)
-      - traefik.http.services.tautulli.loadbalancer.server.port=8181
-      - traefik.http.routers.tautulli.entrypoints=websecure
-      - traefik.http.routers.tautulli.tls.certresolver=cloudflare
-      - autoheal=true
   librespeed:
     image: lscr.io/linuxserver/librespeed:v6.3.3-ls310
     container_name: librespeed
@@ -106,26 +79,10 @@ services:
       - traefik.http.services.librespeed.loadbalancer.server.port=80
       - traefik.http.routers.librespeed.entrypoints=websecure
       - traefik.http.routers.librespeed.tls.certresolver=cloudflare
-      - autoheal=true
-  corsproxy:
-    image: imjacobclark/cors-container:latest@sha256:0fa1b36a5153f8cd05280221e7321fc37edfba97c808f35575f73ec094e12dd4
-    container_name: corsproxy
-    networks:
-      - public
-    ports:
-      - 3333:3000
-    restart: unless-stopped
-    healthcheck:
-      <<: *healthcheck
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/"]
-    labels:
-      # This image only publishes a `latest` tag; Renovate pins it by digest.
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.corsproxy.rule=Host(`corsproxy.engager.rooday.com`)
-      - traefik.http.services.corsproxy.loadbalancer.server.port=3000
-      - traefik.http.routers.corsproxy.entrypoints=websecure
-      - traefik.http.routers.corsproxy.tls.certresolver=cloudflare
+      # Login, so strangers cannot use up the home connection.
+      - traefik.http.routers.librespeed.middlewares=librespeed-auth
+      - traefik.http.middlewares.librespeed-auth.basicauth.users=${TRAEFIK_BASIC_AUTH}
+      - traefik.http.middlewares.librespeed-auth.basicauth.removeheader=true
       - autoheal=true
   plexautolanguages:
     image: ghcr.io/journeydocker/plex-auto-languages:1.6.1
