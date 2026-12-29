@@ -93,8 +93,8 @@ sys.exit(None if result == "ok" else f"sv.db is damaged: {result}")
 PY
     chown --reference="$ROOT/$g/sv.db" "$work/$g/sv.db"
     chmod --reference="$ROOT/$g/sv.db" "$work/$g/sv.db"
-    # Left out: game files and workshop addons, which steamcmd and the workshop
-    # collection in run_gmod.sh bring back.
+    # Left out: game files, which steamcmd brings back. Workshop addons are
+    # copied separately, below.
     mapfile -t extra < <(existing home/steam/rcon home/steam/rcon.yaml)
     pack -C "$ROOT/" home/steam/run_gmod.sh home/steam/update_gmod.sh home/steam/weapon_ttt_knife.lua \
       etc/systemd/system/gmod.service etc/systemd/system/gmod-restart.service etc/systemd/system/gmod-restart.timer "${extra[@]}" \
@@ -104,6 +104,27 @@ PY
     ;;
   *) die "no backup defined for $NAME" ;;
 esac
+
+# Workshop addons: one copy, 3 GB, of which only new and changed files are
+# written. Nothing is deleted, so an addon that its author removes from the
+# Workshop stays here. The host checks the age of copy-ok.txt.
+copy_workshop() {
+  local from="$ROOT/home/steam/gmod/garrysmod/cache/srcds" to="$DEST/workshop" f name copied=0
+  local -a addons
+  mapfile -t addons < <(find "$from" -maxdepth 1 -type f -name '*.gma' -size +0)
+  ((${#addons[@]})) || die "no workshop addons in $from"
+  mkdir -p "$to"
+  for f in "${addons[@]}"; do
+    name="${f##*/}"
+    if [[ "$(stat -c '%s %Y' "$f")" == "$(stat -c '%s %Y' "$to/$name" 2>/dev/null)" ]]; then continue; fi
+    cp -p -- "$f" "$DEST/.partial-$name"
+    cmp -s -- "$f" "$DEST/.partial-$name" || die "the copy of $name differs"
+    mv -- "$DEST/.partial-$name" "$to/$name"
+    copied=$((copied + 1))
+  done
+  date >"$to/copy-ok.txt"
+  echo "workshop: ${#addons[@]} addons, $copied new or changed"
+}
 
 tar -tf "$partial" >"$work/list" || die "the tar is damaged"
 for f in "${must_have[@]}"; do grep -qxF -- "$f" "$work/list" || die "$f is not in the copy"; done
@@ -116,3 +137,6 @@ copies=("$DEST/$NAME"-*.tar)
 for ((i = 0; i < ${#copies[@]} - KEEP; i++)); do rm -f -- "${copies[i]}"; done
 
 echo "saved $DEST/$NAME-$stamp.tar ($(wc -l <"$work/list") files)"
+
+# Last, so that a problem here does not cost the copy above.
+if [[ "$NAME" == gmod ]]; then copy_workshop; fi

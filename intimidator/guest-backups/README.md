@@ -8,16 +8,18 @@ run (`../duplicacy`) sends it to B2. Each guest sees only its own folder.
 |---|---|---|
 | 104 pihole | Teleporter zip: settings, lists, groups, clients | 01:15 |
 | 105 minecraft | tar of `/opt/minecraft`, without logs and what Paper downloads itself | 01:20 |
-| 100 spaceengineers (VM) | every world and the server cfg, as plain files, over Samba | 01:00 |
-| 106 gmod | tar of the start scripts and, from `garrysmod`, `addons`, `cfg`, `data`, `settings`, `lua`, `gamemodes`, `maps` and `sv.db` | 01:20 |
+| 100 spaceengineers (VM) | every world, the Workshop mods and the server cfg, as plain files, over Samba | 01:00 |
+| 106 gmod | tar of the start scripts and, from `garrysmod`, `addons`, `cfg`, `data`, `settings`, `lua`, `gamemodes`, `maps` and `sv.db`; the Workshop addons as files in `workshop` | 01:20 |
 
 The copies are in `/mnt/tank/guest-backups/<guest>` on the host, newest 3 kept.
+GMod's `workshop` folder is one copy instead, and nothing in it is deleted: an
+addon that disappears from the Workshop stays there.
 They hold secrets: Pi-hole's password hash, the RCON password, GMod's Steam
 token, Space Engineers' Remote API key.
 
 Minecraft's saving is turned off for the moment of the copy. The game servers
 stay up. Pi-hole's query history and downloaded blocklists, and GMod's game
-files and workshop addons, are left out.
+files, are left out.
 
 **Exception:** Harmony's uploaded files live on `tank` (`harmony-storage`), too
 big for its own disk. The nightly backup reads them from a ZFS snapshot.
@@ -86,7 +88,7 @@ The import replaces the settings and lists. It skips `/etc/hosts` and the table
 of known devices, although both are in the zip.
 
 **Minecraft.** In the container, as root. Paper downloads its libraries again
-on the first start. A new container also needs Java 21; the unit file and `rcon`
+on the first start. A new container also needs Java 25 (Temurin); the unit file and `rcon`
 are in the tar.
 
 ```bash
@@ -105,5 +107,9 @@ systemctl stop gmod
 tar -xpf /mnt/backup/gmod-<date>.tar -C /
 systemctl daemon-reload && systemctl start gmod
 ```
+
+The server downloads its Workshop addons by itself. If one is gone from the
+Workshop, copy its `workshop/<id>.gma` into `garrysmod/addons`, readable by
+user `steam`.
 
 **Space Engineers.** See `../space-engineers/README.md`.
