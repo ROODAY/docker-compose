@@ -1,0 +1,55 @@
+# Every route the public traefik serves. It has no Docker access: with it, a
+# compromised proxy could read every container's environment, secrets included.
+# A new public app needs a route here, not labels. Traefik reloads on edits.
+http:
+  routers:
+    plex:
+      rule: Host(`plex.engager.rooday.com`)
+      service: plex
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+    librespeed:
+      rule: Host(`librespeed.engager.rooday.com`)
+      service: librespeed
+      middlewares: [librespeed-auth]
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+    # ErsatzTV channel logos and posters, and nothing else: its UI stays on
+    # traefik-ts. Plex's guide loads each XMLTV logo URL in the viewer's
+    # browser or app, which only shows https logos on a public address. Set
+    # each channel's External Logo URL to
+    # https://ersatztv.engager.rooday.com/iptv/logos/gen?text=<channel name>.
+    # Not uploaded logos: saving an External Logo URL drops the upload.
+    # Posters too: Plex's image resizer (home page "On Now") only fetches
+    # public URLs, and ersatztv/*.sbntxt points the guide here. These are
+    # posters from the Plex library, looked up by item number.
+    ersatztv-logos:
+      rule: Host(`ersatztv.engager.rooday.com`) && (Path(`/iptv/logos/gen`) || PathRegexp(`^/iptv/artwork/(posters|thumbnails)/plex/[0-9]+$`))
+      service: ersatztv-logos
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+
+  services:
+    plex:
+      loadBalancer:
+        servers:
+          - url: http://plex:32400
+    librespeed:
+      loadBalancer:
+        servers:
+          - url: http://librespeed:80
+    ersatztv-logos:
+      loadBalancer:
+        servers:
+          - url: http://ersatztv:8409
+
+  middlewares:
+    # Login, so strangers cannot use up the home connection.
+    librespeed-auth:
+      basicAuth:
+        # Host-local, never committed: data/traefik/htpasswd-librespeed.
+        usersFile: /etc/traefik/htpasswd-librespeed
+        removeHeader: true

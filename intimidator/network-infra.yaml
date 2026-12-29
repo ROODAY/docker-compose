@@ -15,14 +15,24 @@ networks:
   private:
     name: private
     driver: bridge
+  # Databases, each with only the app that uses it. internal: no route out of
+  # the host.
+  tandoor-db:
+    name: tandoor-db
+    driver: bridge
+    internal: true
+  ghost-db:
+    name: ghost-db
+    driver: bridge
+    internal: true
+  # Immich's database, cache and machine learning. Not internal: machine
+  # learning downloads its models.
+  immich:
+    name: immich
+    driver: bridge
   # Only socket-proxy and autoheal. internal: no route out of the host.
   socket-proxy:
     name: socket-proxy
-    driver: bridge
-    internal: true
-  # Only traefik and traefik-socket-proxy. internal: no route out of the host.
-  traefik-socket:
-    name: traefik-socket
     driver: bridge
     internal: true
 services:
@@ -151,12 +161,14 @@ services:
     restart: unless-stopped
     networks:
       - public
-      - traefik-socket
-    depends_on:
-      - traefik-socket-proxy
     volumes:
       - ${BASE_DOCKER_VOLUME_PATH}/traefik/letsencrypt:/letsencrypt
-      - ${BASE_DOCKER_VOLUME_PATH}/traefik/dynamic:/dynamic:ro
+      # Host-local login for librespeed. Must exist before the first start, or
+      # Docker creates a folder in its place.
+      - ${BASE_DOCKER_VOLUME_PATH}/traefik/htpasswd-librespeed:/etc/traefik/htpasswd-librespeed:ro
+      # A folder, not the file: git replaces files on pull, and a single-file
+      # mount would keep showing the old one.
+      - ./traefik:/etc/traefik/dynamic:ro
       - /etc/timezone:/etc/timezone:ro
       - /etc/localtime:/etc/localtime:ro
     ports:
@@ -167,18 +179,10 @@ services:
       - LEGO_DISABLE_CNAME_SUPPORT=true
     command:
       - --accesslog=true
-      - --providers.docker=true
-      # Read-only Docker API through traefik-socket-proxy, not the raw socket:
-      # this proxy faces the internet, and the raw socket is root on the host.
-      - --providers.docker.endpoint=tcp://traefik-socket-proxy:2375
-      # This proxy only has a route to the `public` network.
-      - --providers.docker.network=public
-      - --providers.docker.exposedbydefault=false
-      # Only containers labelled exposure=public. traefik.enable=true alone is
-      # not enough: traefik-ts routes use it too, and this proxy would serve
-      # them to anyone who sends their *.ts hostname to the public IP.
-      - --providers.docker.constraints=Label(`exposure`,`public`)
-      - --providers.file.directory=/dynamic
+      # Routes come from traefik/dynamic.yml only. No Docker provider: this
+      # proxy faces the internet, and even a read-only Docker API shows every
+      # container's environment, secrets included.
+      - --providers.file.directory=/etc/traefik/dynamic
       - --providers.file.watch=true
       - --entrypoints.web.address=:80
       - --entrypoints.web.http.redirections.entryPoint.to=websecure
@@ -206,48 +210,7 @@ services:
       <<: *healthcheck
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8082/ping"]
     labels:
-      - traefik.enable=true
-      - exposure=public
-      # Nextcloud Reverse Proxy
-      - traefik.http.routers.nextcloud.rule=Host(`nextcloud.rooday.com`)
-      - traefik.http.routers.nextcloud.entrypoints=websecure
-      - traefik.http.routers.nextcloud.tls.certresolver=cloudflare
-      - traefik.http.routers.nextcloud.service=nextcloud
-      - traefik.http.services.nextcloud.loadbalancer.server.url=https://192.168.0.60
-      - traefik.http.services.nextcloud.loadbalancer.serversTransport=insecure-nc@file
-      - traefik.http.services.nextcloud.loadbalancer.passhostheader=true
-      # Headers Nextcloud needs to trust the proxy correctly
-      - traefik.http.middlewares.nc-headers.headers.customrequestheaders.X-Forwarded-Proto=https
-      - traefik.http.middlewares.nc-headers.headers.customrequestheaders.X-Forwarded-Host=nextcloud.rooday.com
-      - traefik.http.middlewares.nc-headers.headers.customrequestheaders.X-Forwarded-Port=443
-      # Security headers (Nextcloud's admin panel will actually warn you if these are missing)
-      - traefik.http.middlewares.nc-security.headers.stsSeconds=15552000
-      - traefik.http.middlewares.nc-security.headers.stsIncludeSubdomains=true
-      - traefik.http.middlewares.nc-security.headers.stsPreload=true
-      - traefik.http.middlewares.nc-security.headers.forceSTSHeader=true
-      - traefik.http.middlewares.nc-security.headers.contentTypeNosniff=true
-      - traefik.http.middlewares.nc-security.headers.customFrameOptionsValue=SAMEORIGIN
-      - traefik.http.middlewares.nc-security.headers.referrerPolicy=no-referrer
-      # WebDAV/CalDAV/CardDAV redirects — required for sync clients and phone contacts/calendar apps to find the right endpoint
-      - traefik.http.middlewares.nc-dav.redirectregex.permanent=true
-      - traefik.http.middlewares.nc-dav.redirectregex.regex=https://(.*)/.well-known/(card|cal)dav
-      - traefik.http.middlewares.nc-dav.redirectregex.replacement=https://$${1}/remote.php/dav/
-      - traefik.http.routers.nextcloud.middlewares=nc-headers,nc-security,nc-dav
-      # ErsatzTV channel logos and posters, and nothing else. Defined here, not
-      # on ersatztv: that container is not exposure=public, so its UI stays on
-      # traefik-ts. Plex's guide loads each XMLTV logo URL in the viewer's
-      # browser or app, which only shows https logos on a public address. Set
-      # each channel's External Logo URL to
-      # https://ersatztv.intimidator.rooday.com/iptv/logos/gen?text=<channel name>.
-      # Not uploaded logos: saving an External Logo URL drops the upload.
-      # Posters too: Plex's image resizer (home page "On Now") only fetches
-      # public URLs, and ersatztv/*.sbntxt points the guide here. These are
-      # posters from the Plex library, looked up by item number.
-      - traefik.http.routers.ersatztv-logos.rule=Host(`ersatztv.intimidator.rooday.com`) && (Path(`/iptv/logos/gen`) || PathRegexp(`^/iptv/artwork/(posters|thumbnails)/plex/[0-9]+$$`))
-      - traefik.http.routers.ersatztv-logos.service=ersatztv-logos
-      - traefik.http.services.ersatztv-logos.loadbalancer.server.url=http://ersatztv:8409
-      - traefik.http.routers.ersatztv-logos.entrypoints=websecure
-      - traefik.http.routers.ersatztv-logos.tls.certresolver=cloudflare
+      - traefik.enable=false
       - autoheal=true
   cloudflare-ddns:
     image: timothyjmiller/cloudflare-ddns:2.3.1
@@ -277,28 +240,6 @@ services:
       - CONTAINERS=1
       - ALLOW_RESTARTS=1
       - EVENTS=0
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    read_only: true
-    tmpfs:
-      - /run
-    labels:
-      - traefik.enable=false
-  # The Docker API for the public traefik, read-only: list and inspect
-  # containers, and follow events. POST is off, so every write is refused.
-  # A separate proxy from socket-proxy, which also allows restarts.
-  traefik-socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.11-r0-ls111
-    container_name: traefik-socket-proxy
-    restart: unless-stopped
-    networks:
-      - traefik-socket
-    environment:
-      - CONTAINERS=1
-      - EVENTS=1
-      - VERSION=1
-      - PING=1
-      - POST=0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     read_only: true

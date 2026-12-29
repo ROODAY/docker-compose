@@ -34,12 +34,7 @@ services:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:32400/identity"]
       start_period: 120s
     labels:
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.plex.rule=Host(`plex.engager.rooday.com`)
-      - traefik.http.services.plex.loadbalancer.server.port=32400
-      - traefik.http.routers.plex.entrypoints=websecure
-      - traefik.http.routers.plex.tls.certresolver=cloudflare
+      - traefik.enable=false
       - autoheal=true
   kometa:
     image: kometateam/kometa:v2.5.5
@@ -73,16 +68,7 @@ services:
       <<: *healthcheck
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/"]
     labels:
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.librespeed.rule=Host(`librespeed.engager.rooday.com`)
-      - traefik.http.services.librespeed.loadbalancer.server.port=80
-      - traefik.http.routers.librespeed.entrypoints=websecure
-      - traefik.http.routers.librespeed.tls.certresolver=cloudflare
-      # Login, so strangers cannot use up the home connection.
-      - traefik.http.routers.librespeed.middlewares=librespeed-auth
-      - traefik.http.middlewares.librespeed-auth.basicauth.users=${TRAEFIK_BASIC_AUTH}
-      - traefik.http.middlewares.librespeed-auth.basicauth.removeheader=true
+      - traefik.enable=false
       - autoheal=true
   plexautolanguages:
     image: ghcr.io/journeydocker/plex-auto-languages:1.6.1

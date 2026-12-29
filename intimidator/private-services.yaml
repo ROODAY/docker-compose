@@ -540,9 +540,8 @@ services:
       - traefik.http.services.ersatztv.loadbalancer.server.port=8409
       - traefik.http.routers.ersatztv.entrypoints=websecure
       - traefik.http.routers.ersatztv.tls.certresolver=cloudflare
-      # No exposure=public, so the public proxy ignores these labels. Its
-      # logos-and-posters route to this container is on the traefik service
-      # in network-infra.yaml.
+      # The public proxy ignores these labels. Its logos-and-posters route to
+      # this container is in traefik/dynamic.yml.
       - autoheal=true
   # Picks a game from my Steam backlog. https://github.com/ROODAY/steamroulette
   steamroulette:

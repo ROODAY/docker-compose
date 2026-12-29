@@ -11,11 +11,17 @@ services:
   immich-server:
     container_name: immich_server
     user: 1000:1000
-    env_file:
-      - .env
+    # Only what it needs. Not env_file: .env holds every other app's secrets.
+    environment:
+      - TZ=${TZ}
+      - DB_PORT=${DB_PORT}
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_DATABASE_NAME=${DB_DATABASE_NAME}
     image: ghcr.io/immich-app/immich-server:v4.0.1
     networks:
       - public
+      - immich
     extends:
       file: immich.hwaccel.transcoding.yml
       service: quicksync # set to one of [nvenc, quicksync, rkmpp, vaapi, vaapi-wsl] for accelerated transcoding
@@ -35,21 +41,16 @@ services:
     healthcheck:
       disable: false
     labels:
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.immich.rule=Host(`immich.rooday.com`)
-      - traefik.http.services.immich.loadbalancer.server.port=2283
-      - traefik.http.routers.immich.entrypoints=websecure
-      - traefik.http.routers.immich.tls.certresolver=cloudflare
+      - traefik.enable=false
       - autoheal=true
 
   immich-machine-learning:
     container_name: immich_machine_learning
     user: 1000:1000
-    env_file:
-      - .env
+    environment:
+      - TZ=${TZ}
     networks:
-      - public
+      - immich
     # For hardware acceleration, add one of -[armnn, cuda, openvino] to the image tag.
     # Example tag: ${IMMICH_VERSION:-v3.3.6}-cuda
     image: ghcr.io/immich-app/immich-machine-learning:v4.0.1-cuda
@@ -104,7 +105,7 @@ services:
   redis:
     container_name: immich_redis
     networks:
-      - public
+      - immich
     # Immich upstream ships valkey 9 here; it is Redis-compatible and this
     # service is cache-only (no volume), so the swap needs no data migration.
     # 9.1.2 is the Debian/trixie variant, matching the upstream image.
@@ -120,7 +121,7 @@ services:
     container_name: immich_postgres
     user: 1000:1000
     networks:
-      - public
+      - immich
     # PostgreSQL 19 (upgraded from 16 on 2026-12-19 with the -upgrade image). Data is in 19/.
     image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:a1c18549fff597b92a7b7dbe25aac3f0a284195b2ca49d89a5fb15a1a226e0c3
     environment:
