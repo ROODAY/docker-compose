@@ -82,8 +82,8 @@ Get-CimInstance Win32_Service | Where-Object PathName -like '*SpaceEngineersDedi
 ## Backup
 
 `Backup` asks the server to save, waits until that is finished, and copies every
-world (without the server's own `Backup` folders) and the cfg to a Samba share
-on intimidator. It compares checksums and keeps the newest 3 copies. The server
+world (without the server's own `Backup` folders), the Workshop mods and the cfg
+to a Samba share on intimidator. It compares checksums and keeps the newest 3 copies. The server
 keeps running. If no new save appears, it logs a warning and copies the last one
 (the server also saves by itself while people play). The host checks that the
 copy is fresh, and the nightly Duplicacy run sends it to B2 (`../guest-backups`).
@@ -113,7 +113,9 @@ Start-ScheduledTask 'SE backup'     # must work from the task too, not only by h
 
 **Restore.** Stop the server (`-Action Stop`), move the world's folder out of
 `Saves`, copy the one from the backup in, and start the server with
-`Start-ScheduledTask 'SE server start'`. Do the same for the cfg if needed.
+`Start-ScheduledTask 'SE server start'`. Do the same for the cfg if needed. The server
+downloads mods by itself; for one that is gone from the Workshop, copy its folder
+back into `content\244850`.
 
 ## Stop cleanly at Windows shutdown
 

@@ -207,6 +207,13 @@ function Get-WorldFiles {
     Where-Object { $_.FullName.Substring($saves.Length) -notmatch '^\\[^\\]+\\Backup\\' }
 }
 
+function Get-ModFiles {
+  # Workshop mods the server downloaded (244850 is the game's app ID). A mod
+  # that its author removes can't be downloaded again.
+  $mods = Join-Path $InstancePath 'content\244850'
+  if (Test-Path -LiteralPath $mods) { Get-ChildItem -LiteralPath $mods -Recurse -File }
+}
+
 function Get-WorldState {
   (Get-WorldFiles | ForEach-Object { '{0}|{1}|{2}' -f $_.FullName, $_.Length, $_.LastWriteTimeUtc.Ticks }) -join "`n"
 }
@@ -251,7 +258,7 @@ function Backup-World {
     if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
     [void](New-Item -ItemType Directory $partial)
     $state = Get-WorldState
-    $files = @(Get-WorldFiles) + @(Get-Item -LiteralPath (Join-Path $InstancePath 'SpaceEngineers-Dedicated.cfg'))
+    $files = @(Get-WorldFiles) + @(Get-ModFiles) + @(Get-Item -LiteralPath (Join-Path $InstancePath 'SpaceEngineers-Dedicated.cfg'))
     if (-not ($files | Where-Object Name -eq 'Sandbox.sbc')) { throw 'no world found to back up' }
     try {
       foreach ($f in $files) {
