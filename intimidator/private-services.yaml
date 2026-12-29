@@ -625,3 +625,28 @@ services:
       - traefik.http.routers.calibre-web.entrypoints=websecure
       - traefik.http.routers.calibre-web.tls.certresolver=cloudflare
       - autoheal=true
+  requestrr:
+    image: thomst08/requestrr:v2.1.13
+    container_name: requestrr
+    # private only: the Discord bot connects out to Discord, so nothing needs to
+    # reach it from the internet. traefik-ts serves the settings UI.
+    networks:
+      - private
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Los_Angeles
+    volumes:
+      - ${BASE_DOCKER_VOLUME_PATH}/requestrr:/root/config
+    restart: unless-stopped
+    # The image has neither curl nor wget, so bash checks the port accepts.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/4545"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.requestrr.rule=Host(`requestrr.intimidator.ts.rooday.com`)
+      - traefik.http.services.requestrr.loadbalancer.server.port=4545
+      - traefik.http.routers.requestrr.entrypoints=websecure
+      - traefik.http.routers.requestrr.tls.certresolver=cloudflare
+      - autoheal=true

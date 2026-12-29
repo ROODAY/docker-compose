@@ -79,6 +79,10 @@ services:
       - traefik.http.services.librespeed.loadbalancer.server.port=80
       - traefik.http.routers.librespeed.entrypoints=websecure
       - traefik.http.routers.librespeed.tls.certresolver=cloudflare
+      # Login, so strangers cannot use up the home connection.
+      - traefik.http.routers.librespeed.middlewares=librespeed-auth
+      - traefik.http.middlewares.librespeed-auth.basicauth.users=${TRAEFIK_BASIC_AUTH}
+      - traefik.http.middlewares.librespeed-auth.basicauth.removeheader=true
       - autoheal=true
   plexautolanguages:
     image: ghcr.io/journeydocker/plex-auto-languages:1.6.1
