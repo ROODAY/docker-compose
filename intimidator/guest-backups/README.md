@@ -109,7 +109,7 @@ systemctl daemon-reload && systemctl start gmod
 ```
 
 The server downloads its Workshop addons by itself. If one is gone from the
-Workshop, copy its `workshop/<id>.gma` into `garrysmod/addons`, readable by
+Workshop, copy its `workshop/<id>*.gma` into `garrysmod/addons`, readable by
 user `steam`.
 
 **Space Engineers.** See `../space-engineers/README.md`.
