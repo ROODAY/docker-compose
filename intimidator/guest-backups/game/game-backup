@@ -105,17 +105,24 @@ PY
   *) die "no backup defined for $NAME" ;;
 esac
 
-# Workshop addons: one copy, 3 GB, of which only new and changed files are
+# Workshop addons: one copy, about 4.5 GB, of which only new and changed files are
 # written. Nothing is deleted, so an addon that its author removes from the
 # Workshop stays here. The host checks the age of copy-ok.txt.
+# The server unpacks addons in the older format to cache/srcds/<id>.gma, and
+# uses the others straight from its download folder, <id>/<any name>.gma.
 copy_workshop() {
-  local from="$ROOT/home/steam/gmod/garrysmod/cache/srcds" to="$DEST/workshop" f name copied=0
-  local -a addons
-  mapfile -t addons < <(find "$from" -maxdepth 1 -type f -name '*.gma' -size +0)
-  ((${#addons[@]})) || die "no workshop addons in $from"
+  local gmod="$ROOT/home/steam/gmod" to="$DEST/workshop" from f name copied=0
+  local unpacked="$gmod/garrysmod/cache/srcds" direct="$gmod/steam_cache/content/4000"
+  local -a addons=() found
+  for from in "$unpacked" "$direct"; do
+    mapfile -t found < <(find "$from" -maxdepth 2 -type f -name '*.gma' -size +0)
+    ((${#found[@]})) || die "no workshop addons in $from"
+    addons+=("${found[@]}")
+  done
   mkdir -p "$to"
   for f in "${addons[@]}"; do
     name="${f##*/}"
+    if [[ "$f" == "$direct"/* ]]; then name="$(basename "${f%/*}")-$name"; fi
     if [[ "$(stat -c '%s %Y' "$f")" == "$(stat -c '%s %Y' "$to/$name" 2>/dev/null)" ]]; then continue; fi
     cp -p -- "$f" "$DEST/.partial-$name"
     cmp -s -- "$f" "$DEST/.partial-$name" || die "the copy of $name differs"
@@ -123,7 +130,7 @@ copy_workshop() {
     copied=$((copied + 1))
   done
   date >"$to/copy-ok.txt"
-  echo "workshop: ${#addons[@]} addons, $copied new or changed"
+  echo "workshop: ${#addons[@]} files, $copied new or changed"
 }
 
 tar -tf "$partial" >"$work/list" || die "the tar is damaged"
