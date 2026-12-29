@@ -63,7 +63,7 @@
     {
       "description": "Upstream publishes only :latest for these (autoheal's last semver tag predates its plain-HTTP socket support); the digest pin makes updates reviewable in git.",
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["imjacobclark/cors-container", "bsyed/troddit", "willfarrell/autoheal"],
+      "matchPackageNames": ["willfarrell/autoheal"],
       "pinDigests": true
     },
     {

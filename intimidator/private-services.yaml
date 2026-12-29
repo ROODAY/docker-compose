@@ -569,3 +569,59 @@ services:
       - traefik.http.routers.steamroulette.entrypoints=websecure
       - traefik.http.routers.steamroulette.tls.certresolver=cloudflare
       - autoheal=true
+  tautulli:
+    image: lscr.io/linuxserver/tautulli:v2.19.2-ls257
+    container_name: tautulli
+    # public: reaches Plex by container name. private: traefik-ts serves the UI
+    # on the tailnet only.
+    networks:
+      - public
+      - private
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Los_Angeles
+    volumes:
+      - ${BASE_DOCKER_VOLUME_PATH}/tautulli:/config
+    restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8181/status"]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=private
+      - traefik.http.routers.tautulli.rule=Host(`tautulli.intimidator.ts.rooday.com`)
+      - traefik.http.services.tautulli.loadbalancer.server.port=8181
+      - traefik.http.routers.tautulli.entrypoints=websecure
+      - traefik.http.routers.tautulli.tls.certresolver=cloudflare
+      - autoheal=true
+  calibre-web:
+    # was v5.7.2-ls1 (a December 2020 build)
+    image: lscr.io/linuxserver/calibre-web:0.6.28-ls416
+    container_name: calibre-web
+    networks:
+      - private
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Los_Angeles
+      - DOCKER_MODS=linuxserver/mods:universal-calibre #optional
+      - OAUTHLIB_RELAX_TOKEN_SCOPE=1 #optional
+    volumes:
+      - ${BASE_DOCKER_VOLUME_PATH}/calibre-web:/config
+      - /mnt/tank/fuse/media/books:/books
+    ports:
+      - 8083:8083
+    restart: unless-stopped
+    # The universal-calibre mod installs on every start, before the app listens.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8083/"]
+      start_period: 300s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.calibre-web.rule=Host(`calibre-web.intimidator.ts.rooday.com`)
+      - traefik.http.services.calibre-web.loadbalancer.server.port=8083
+      - traefik.http.routers.calibre-web.entrypoints=websecure
+      - traefik.http.routers.calibre-web.tls.certresolver=cloudflare
+      - autoheal=true
