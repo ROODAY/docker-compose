@@ -21,8 +21,6 @@ services:
       - 1.0.0.1
     networks:
       - private
-    ports:
-      - 9091:9091 # qbittorrent webui, published HERE not on qbittorrent
     volumes:
       - ./data/gluetun:/gluetun
       - /home/rooday/openvpn:/gluetun/custom/
@@ -91,8 +89,6 @@ services:
     volumes:
       - ./data/bazarr:/config
       - /mnt/storage/media:/data/media
-    ports:
-      - 6767:6767
     restart: unless-stopped
     healthcheck:
       <<: *healthcheck
@@ -118,8 +114,6 @@ services:
       - TP_THEME=dracula
     volumes:
       - ./data/prowlarr:/config
-    ports:
-      - 9696:9696
     restart: unless-stopped
     healthcheck:
       <<: *healthcheck
@@ -145,8 +139,6 @@ services:
     volumes:
       - ./data/radarr:/config
       - /mnt/storage:/data
-    ports:
-      - 7878:7878
     restart: unless-stopped
     healthcheck:
       <<: *healthcheck
@@ -172,8 +164,6 @@ services:
     volumes:
       - ./data/sonarr:/config
       - /mnt/storage:/data
-    ports:
-      - 8989:8989
     restart: unless-stopped
     # Sonarr 4.0.20 never frees interactive search results (Sonarr/Sonarr#9022,
     # fixed on v5-develop by #9028), so it grows by GBs. The cap keeps it from
@@ -200,8 +190,6 @@ services:
       - LOG_HTML=${LOG_HTML:-false}
       - CAPTCHA_SOLVER=${CAPTCHA_SOLVER:-none}
       - TZ=America/New_York
-    ports:
-      - "${PORT:-8191}:8191"
     restart: unless-stopped
     healthcheck:
       <<: *healthcheck
@@ -268,10 +256,6 @@ services:
     networks:
       - private
       - public
-    # Plex's DVR setup may want an IP rather than a container name; then give
-    # it this host's LAN IP and this port. Not forwarded on the router.
-    ports:
-      - 8409:8409
     environment:
       - TZ=America/New_York
     volumes:
@@ -370,8 +354,6 @@ services:
       - TP_THEME=dracula
     volumes:
       - ./data/tautulli:/config
-    ports:
-      - 8181:8181
     restart: unless-stopped
     healthcheck:
       <<: *healthcheck

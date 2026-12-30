@@ -12,6 +12,9 @@ networks:
   public:
     name: public
     driver: bridge
+    # A fixed name for the firewall rules to match. See firewall/README.md.
+    driver_opts:
+      com.docker.network.bridge.name: br-public
   private:
     name: private
     driver: bridge
