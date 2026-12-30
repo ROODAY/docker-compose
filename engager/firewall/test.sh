@@ -30,6 +30,13 @@ get() { docker exec "$1" curl -fsS -m 15 -o /dev/null "$2"; }
 answers() { docker exec "$1" curl -sS -k -m 15 -o /dev/null "$2"; }
 # The probe must run and fail to connect; a missing nc is not a pass.
 closed() { docker exec "$1" sh -c 'command -v nc >/dev/null && ! nc -z -w 3 "$1" "$2"' _ "$2" "$3"; }
+# The same for images without nc: python3 must run and fail to connect.
+closed_py() {
+  docker exec "$1" python3 -c '
+import socket, sys
+s = socket.socket(); s.settimeout(3)
+sys.exit(0 if s.connect_ex((sys.argv[1], int(sys.argv[2]))) else 1)' "$2" "$3"
+}
 healthy() {
   local bad
   bad="$(docker ps -a --format '{{.Names}} {{.Status}}' | grep -vE '^(kometa|socket-proxy) Up|^[^ ]+ Up .*\(healthy\)' || true)"
@@ -49,7 +56,12 @@ check "plex -> ersatztv tuner" get plex http://ersatztv:8409/discover.json
 check "plex -> ersatztv guide" get plex http://ersatztv:8409/iptv/xmltv.xml
 check "plex -> logos on the public address" get plex "https://ersatztv.engager.rooday.com/iptv/logos/gen?text=test"
 check "plex -> itself on the LAN address" get plex "http://$LAN_IP:32400/identity"
+check "ersatztv -> plex on the LAN address" docker exec ersatztv python3 -c "import urllib.request as u; u.urlopen('http://$LAN_IP:32400/identity', timeout=15)"
+check "ersatztv -> internet" docker exec ersatztv python3 -c "import urllib.request as u; u.urlopen('https://www.google.com/generate_204', timeout=15)"
 check "tautulli -> plex" get tautulli http://plex:32400/identity
+check "tautulli -> internet" get tautulli https://www.google.com/generate_204
+check "traefik-ts -> ersatztv" docker exec traefik-ts wget -qO /dev/null http://ersatztv:8409/iptv/channels.m3u
+check "traefik-ts -> tautulli" docker exec traefik-ts wget -qO /dev/null http://tautulli:8181/status
 check "kometa -> plex" docker exec kometa python3 -c "import urllib.request as u; u.urlopen('http://plex:32400/identity', timeout=15)"
 check "kometa -> tautulli" docker exec kometa python3 -c "import urllib.request as u; u.urlopen('http://tautulli:8181/status', timeout=15)"
 check "PlexAutoLanguages -> plex" docker exec PlexAutoLanguages python3 -c "import urllib.request as u; u.urlopen('http://plex:32400/identity', timeout=15)"
@@ -82,6 +94,16 @@ if ((blocked)); then
   check "blocked: librespeed -> router $ROUTER:443" closed librespeed "$ROUTER" 443
   check "blocked: librespeed -> sonarr" closed librespeed "$(ip_on sonarr private)" 8989
   check "blocked: librespeed -> flaresolverr" closed librespeed "$(ip_on flaresolverr private)" 8191
+  # ip_on fails for the hyphen in tailnet-ui, hence index.
+  ts_ui="$(docker inspect tailscale -f '{{(index .NetworkSettings.Networks "tailnet-ui").IPAddress}}')"
+  for app in ersatztv tautulli; do
+    check "blocked: $app -> host SSH" closed_py "$app" "$LAN_IP" 22
+    check "blocked: $app -> Proxmox" closed_py "$app" "$LAN_IP" 8006
+    check "blocked: $app -> router $ROUTER:80" closed_py "$app" "$ROUTER" 80
+    check "blocked: $app -> sonarr" closed_py "$app" "$(ip_on sonarr private)" 8989
+    check "blocked: $app -> flaresolverr" closed_py "$app" "$(ip_on flaresolverr private)" 8191
+    check "blocked: $app -> traefik-ts" closed_py "$app" "$ts_ui" 443
+  done
 fi
 
 wait

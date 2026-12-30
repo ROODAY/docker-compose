@@ -18,6 +18,14 @@ networks:
   private:
     name: private
     driver: bridge
+  # Apps on `public` whose UI is served on the tailnet: them and tailscale (for
+  # traefik-ts) only, so they cannot reach the apps on `private`. Same firewall
+  # rules as `public`.
+  tailnet-ui:
+    name: tailnet-ui
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-tailnet-ui
   # Only socket-proxy and autoheal. internal: no route out of the host.
   socket-proxy:
     name: socket-proxy
@@ -29,7 +37,11 @@ services:
     container_name: tailscale
     hostname: engager
     networks:
-      - private
+      # The default route. Over tailnet-ui, the firewall would block SSH to the
+      # host.
+      private:
+        gw_priority: 1
+      tailnet-ui:
     environment:
       # TS_AUTHKEY in .env is the bare OAuth client secret (tskey-client-...),
       # with no ?options: they are set here. ephemeral=false keeps the node when
@@ -94,9 +106,10 @@ services:
     command:
       - --accesslog=true
       - --providers.docker=true
-      # traefik-ts only has a route to the `private` network (via tailscale).
-      # Without this, Traefik picks one of a multi-network container's IPs
-      # arbitrarily and can dial an address it cannot reach.
+      # traefik-ts only has routes to the `private` and `tailnet-ui` networks
+      # (via tailscale). Without this, Traefik picks one of a multi-network
+      # container's IPs arbitrarily and can dial an address it cannot reach.
+      # Apps on tailnet-ui override it with the traefik.docker.network label.
       - --providers.docker.network=private
       # Only route containers that opt in with traefik.enable=true. Backends
       # sharing another container's netns (qbittorrent via gluetun) have no
@@ -104,10 +117,12 @@ services:
       - --providers.docker.exposedbydefault=false
       - --providers.file.filename=/dynamic.yml
       - --api
-      - --entrypoints.web.address=:80
+      # Loopback only: tailscaled delivers tailnet traffic there. Containers on
+      # tailscale's networks could otherwise open every UI through this proxy.
+      - --entrypoints.web.address=127.0.0.1:80
       - --entrypoints.web.http.redirections.entryPoint.to=websecure
       - --entrypoints.web.http.redirections.entryPoint.scheme=https
-      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.address=127.0.0.1:443
       # /ping on its own loopback entrypoint, for the healthcheck only. web and
       # websecure stay the default entrypoints for routers that name none.
       - --ping=true
