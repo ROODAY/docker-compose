@@ -248,13 +248,18 @@ services:
     image: ghcr.io/ersatztv/legacy:v26.17.0
     container_name: ersatztv
     restart: unless-stopped
-    # tailnet-ui: traefik-ts serves the UI on the tailnet only (it has no login).
+    # tailnet-ui: traefik-ts serves the UI on the tailnet only.
     # public: Plex reaches the tuner as http://ersatztv:8409 on its network.
     networks:
       - tailnet-ui
       - public
     environment:
       - TZ=America/New_York
+      # UI login through Pocket ID on intimidator. The tuner, guide and logo
+      # paths Plex uses stay open. If Pocket ID is down, only the UI is locked.
+      - OIDC__AUTHORITY=https://id.rooday.com
+      - OIDC__CLIENTID=${ERSATZTV_OIDC_CLIENT_ID}
+      - OIDC__CLIENTSECRET=${ERSATZTV_OIDC_CLIENT_SECRET}
     volumes:
       - ./data/ersatztv:/config
       # Guide templates that point poster URLs at the public route below.

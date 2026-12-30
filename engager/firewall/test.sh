@@ -58,6 +58,8 @@ check "plex -> logos on the public address" get plex "https://ersatztv.engager.r
 check "plex -> itself on the LAN address" get plex "http://$LAN_IP:32400/identity"
 check "ersatztv -> plex on the LAN address" docker exec ersatztv python3 -c "import urllib.request as u; u.urlopen('http://$LAN_IP:32400/identity', timeout=15)"
 check "ersatztv -> internet" docker exec ersatztv python3 -c "import urllib.request as u; u.urlopen('https://www.google.com/generate_204', timeout=15)"
+check "ersatztv -> Pocket ID" docker exec ersatztv python3 -c "import urllib.request as u; u.urlopen('https://id.rooday.com/.well-known/openid-configuration', timeout=15)"
+check "ersatztv UI asks for a login" docker exec traefik sh -c 'wget -S -O /dev/null http://ersatztv:8409/ 2>&1 | grep -q "Location: https://id.rooday.com/"'
 check "tautulli -> plex" get tautulli http://plex:32400/identity
 check "tautulli -> internet" get tautulli https://www.google.com/generate_204
 check "traefik-ts -> ersatztv" docker exec traefik-ts wget -qO /dev/null http://ersatztv:8409/iptv/channels.m3u
