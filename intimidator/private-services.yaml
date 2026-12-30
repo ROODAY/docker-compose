@@ -296,6 +296,48 @@ services:
       - traefik.http.routers.actual.entrypoints=websecure
       - traefik.http.routers.actual.tls.certresolver=cloudflare
       - autoheal=true
+  laelaps:
+    # A test build of laelaps-finance/laelaps-v2 branch test/actual-budget-image
+    # (PR 2, Actual Budget sync, plus the Docker setup), tagged by commit. So
+    # bump this by hand; Renovate ignores it. Back up the data folder first: the
+    # app migrates its database on start, and an older build can't open it then.
+    image: ghcr.io/laelaps-finance/laelaps-v2:050cc8976fd2f57a0f2810759e760dbcd533cb95
+    # The package is private. `missing` lets a deploy use an image already
+    # pulled by a user who is logged in to ghcr.io, instead of failing the pull.
+    pull_policy: missing
+    container_name: laelaps
+    networks:
+      - private
+    restart: unless-stopped
+    environment:
+      - SECRET_KEY=${LAELAPS_SECRET_KEY}
+      # Encrypts the stored Actual passwords; they can't be read without it.
+      - CREDENTIALS_KEY=${LAELAPS_CREDENTIALS_KEY}
+      # The `private` network, which traefik-ts's requests come from: trust its
+      # X-Forwarded-For, which the sign-in limits key on.
+      - FORWARDED_ALLOW_IPS=172.18.0.0/16
+    # Signup is closed; accounts are made with
+    #   docker exec -it laelaps python -m app.create_user <email>
+    # Runs as 1000:1000, so the host folder must belong to that user. In the
+    # app, Actual's server URL is http://actual:5006: containers can't reach
+    # tailnet addresses such as actual.rooday.com.
+    volumes:
+      - ${BASE_DOCKER_VOLUME_PATH}/laelaps:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Healthcheck is built into the image.
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.laelaps.rule=Host(`laelaps.rooday.com`)
+      - traefik.http.services.laelaps.loadbalancer.server.port=8000
+      - traefik.http.routers.laelaps.entrypoints=websecure
+      - traefik.http.routers.laelaps.tls.certresolver=cloudflare
+      - autoheal=true
   kometa:
     image: kometateam/kometa:v2.5.5
     container_name: kometa
