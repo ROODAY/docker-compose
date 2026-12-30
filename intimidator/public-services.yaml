@@ -58,7 +58,7 @@ services:
   # Passkey login for other apps (OIDC). The issuer is APP_URL. New apps are
   # added in its admin UI, and let nobody in until a group is picked there.
   pocket-id:
-    image: ghcr.io/pocket-id/pocket-id:v3.5.0
+    image: ghcr.io/pocket-id/pocket-id:v3.6.0
     container_name: pocket-id
     # The host folder must be owned by 1000:1000.
     user: 1000:1000
