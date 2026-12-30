@@ -55,6 +55,42 @@ services:
     labels:
       - traefik.enable=false
       - autoheal=true
+  # Passkey login for other apps (OIDC). The issuer is APP_URL. New apps are
+  # added in its admin UI, and let nobody in until a group is picked there.
+  pocket-id:
+    image: ghcr.io/pocket-id/pocket-id:v3.5.0
+    container_name: pocket-id
+    # The host folder must be owned by 1000:1000.
+    user: 1000:1000
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - public
+    environment:
+      # Passkeys are tied to this host name: changing it breaks them all.
+      - APP_URL=https://id.rooday.com
+      # Backed up with .env. The database is unreadable without it.
+      - ENCRYPTION_KEY=${POCKET_ID_ENCRYPTION_KEY}
+      # Docker's address range, so the audit log shows visitors, not traefik.
+      - TRUST_PROXY=172.16.0.0/12
+      - ANALYTICS_DISABLED=true
+      # Renovate handles updates.
+      - VERSION_CHECK_DISABLED=true
+    volumes:
+      - ${BASE_DOCKER_VOLUME_PATH}/pocket-id:/app/data
+    tmpfs:
+      - /tmp
+      - /app/cache:uid=1000,gid=1000
+    restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "/app/pocket-id", "healthcheck"]
+    labels:
+      - traefik.enable=false
+      - autoheal=true
   tandoor_db:
     restart: unless-stopped
     container_name: tandoor_db

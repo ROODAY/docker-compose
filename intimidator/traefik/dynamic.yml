@@ -34,6 +34,15 @@ http:
       entryPoints: [websecure]
       tls:
         certResolver: cloudflare
+    pocket-id:
+      rule: Host(`id.rooday.com`)
+      service: pocket-id
+      # TEMPORARY: until the first admin exists, whoever opens Pocket ID can
+      # create it. Remove once it does; apps cannot log in through this.
+      middlewares: [librespeed-auth]
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
     fluxer:
       rule: Host(`fluxer.rooday.com`)
       service: fluxer
@@ -84,6 +93,10 @@ http:
       loadBalancer:
         servers:
           - url: http://immich-server:2283
+    pocket-id:
+      loadBalancer:
+        servers:
+          - url: http://pocket-id:1411
     fluxer:
       loadBalancer:
         servers:
