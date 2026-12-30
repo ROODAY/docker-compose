@@ -153,6 +153,12 @@
       "matchFileNames": ["intimidator/**"],
       "matchPackageNames": ["lscr.io/linuxserver/qbittorrent"],
       "allowedVersions": "/^5[.]2[.][0-9]+$/"
+    },
+    {
+      "description": "Laelaps runs a build tagged by commit, from a private registry package; bump it by hand.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/laelaps-finance/laelaps-v2"],
+      "enabled": false
     }
   ]
 }
