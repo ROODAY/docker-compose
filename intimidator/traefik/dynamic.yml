@@ -1,0 +1,149 @@
+# Every route the public traefik serves. It has no Docker access: with it, a
+# compromised proxy could read every container's environment, secrets included.
+# A new public app needs a route here, not labels. Traefik reloads on edits.
+http:
+  routers:
+    plex:
+      rule: Host(`plex.intimidator.rooday.com`)
+      service: plex
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+    librespeed:
+      rule: Host(`librespeed.intimidator.rooday.com`)
+      service: librespeed
+      middlewares: [librespeed-auth]
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+    tandoor:
+      rule: Host(`tandoor.rooday.com`)
+      service: tandoor
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+    ghost:
+      rule: Host(`blog.rooday.com`)
+      service: ghost
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+    immich:
+      rule: Host(`immich.rooday.com`)
+      service: immich
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+    fluxer:
+      rule: Host(`fluxer.rooday.com`)
+      service: fluxer
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+    nextcloud:
+      rule: Host(`nextcloud.rooday.com`)
+      service: nextcloud
+      middlewares: [nc-headers, nc-security, nc-dav]
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+    # ErsatzTV channel logos and posters, and nothing else: its UI stays on
+    # traefik-ts. Plex's guide loads each XMLTV logo URL in the viewer's
+    # browser or app, which only shows https logos on a public address. Set
+    # each channel's External Logo URL to
+    # https://ersatztv.intimidator.rooday.com/iptv/logos/gen?text=<channel name>.
+    # Not uploaded logos: saving an External Logo URL drops the upload.
+    # Posters too: Plex's image resizer (home page "On Now") only fetches
+    # public URLs, and ersatztv/*.sbntxt points the guide here. These are
+    # posters from the Plex library, looked up by item number.
+    ersatztv-logos:
+      rule: Host(`ersatztv.intimidator.rooday.com`) && (Path(`/iptv/logos/gen`) || PathRegexp(`^/iptv/artwork/(posters|thumbnails)/plex/[0-9]+$`))
+      service: ersatztv-logos
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+
+  services:
+    plex:
+      loadBalancer:
+        servers:
+          - url: http://plex:32400
+    librespeed:
+      loadBalancer:
+        servers:
+          - url: http://librespeed:80
+    tandoor:
+      loadBalancer:
+        servers:
+          - url: http://tandoor:80
+    ghost:
+      loadBalancer:
+        servers:
+          - url: http://ghost:2368
+    immich:
+      loadBalancer:
+        servers:
+          - url: http://immich-server:2283
+    fluxer:
+      loadBalancer:
+        servers:
+          - url: http://fluxer:8080
+    nextcloud:
+      loadBalancer:
+        serversTransport: insecure-nc
+        servers:
+          - url: https://192.168.0.60
+    ersatztv-logos:
+      loadBalancer:
+        servers:
+          - url: http://ersatztv:8409
+
+  serversTransports:
+    insecure-nc:
+      insecureSkipVerify: true
+
+  middlewares:
+    # Login, so strangers cannot use up the home connection.
+    librespeed-auth:
+      basicAuth:
+        # Host-local, never committed: <volume path>/traefik/htpasswd-librespeed.
+        usersFile: /etc/traefik/htpasswd-librespeed
+        removeHeader: true
+    # Headers Nextcloud needs to trust the proxy correctly
+    nc-headers:
+      headers:
+        customRequestHeaders:
+          X-Forwarded-Proto: https
+          X-Forwarded-Host: nextcloud.rooday.com
+          X-Forwarded-Port: "443"
+    # Security headers (Nextcloud's admin panel will actually warn you if these are missing)
+    nc-security:
+      headers:
+        stsSeconds: 15552000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        forceSTSHeader: true
+        contentTypeNosniff: true
+        customFrameOptionsValue: SAMEORIGIN
+        referrerPolicy: no-referrer
+    # WebDAV/CalDAV/CardDAV redirects — required for sync clients and phone contacts/calendar apps to find the right endpoint
+    nc-dav:
+      redirectRegex:
+        permanent: true
+        regex: https://(.*)/.well-known/(card|cal)dav
+        replacement: https://${1}/remote.php/dav/
+
+# Harmony terminates its own TLS.
+tcp:
+  routers:
+    harmony-tls:
+      entryPoints: [websecure]
+      rule: HostSNI(`harmony.rooday.com`) || HostSNI(`db.harmony.rooday.com`) || HostSNI(`live.harmony.rooday.com`)
+      service: harmony-tls
+      tls:
+        passthrough: true
+  services:
+    harmony-tls:
+      loadBalancer:
+        servers:
+          - address: 192.168.0.171:9443

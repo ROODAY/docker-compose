@@ -44,12 +44,7 @@ services:
       - TZ=America/Los_Angeles
     # The image ships its own healthcheck (`fluxerd health`).
     labels:
-      - traefik.enable=true
-      - exposure=public
-      - traefik.http.routers.fluxer.rule=Host(`fluxer.rooday.com`)
-      - traefik.http.services.fluxer.loadbalancer.server.port=8080
-      - traefik.http.routers.fluxer.entrypoints=websecure
-      - traefik.http.routers.fluxer.tls.certresolver=cloudflare
+      - traefik.enable=false
       - autoheal=true
 
   # LiveKit learns the public IP once, at startup, and keeps advertising it.
