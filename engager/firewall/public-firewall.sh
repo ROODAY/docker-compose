@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Stops containers on the `public` Docker network from opening connections to
-# this host, the LAN, other Docker networks or the tailnet. See README.md.
+# Stops containers on the `public` and `tailnet-ui` Docker networks from opening
+# connections to this host, the LAN, other Docker networks or the tailnet. See
+# README.md.
 #
 #   sudo bash public-firewall.sh try [minutes]  apply now, undo by itself after 10 min
 #   sudo bash public-firewall.sh keep           cancel the undo, apply at every boot
@@ -10,7 +11,7 @@
 # apply and remove are what the units run.
 set -euo pipefail
 
-BRIDGE=br-public # set in network-infra.yaml
+BRIDGES=(br-public br-tailnet-ui) # set in network-infra.yaml
 FWD=PUBLIC-FWD   # traffic through the host, hooked into Docker's DOCKER-USER
 IN=PUBLIC-IN     # traffic to the host itself, hooked into INPUT
 SELF=/usr/local/sbin/public-firewall
@@ -23,12 +24,14 @@ ipt() { iptables -w 10 "$@"; }
 ip6t() { ip6tables -w 10 "$@"; }
 
 remove() {
-  local cmd hook
+  local cmd hook bridge
   for cmd in ipt ip6t; do
     for hook in "DOCKER-USER $FWD" "INPUT $IN"; do
       # shellcheck disable=SC2086
       set -- $hook
-      while "$cmd" -D "$1" -i "$BRIDGE" -j "$2" 2>/dev/null; do :; done
+      for bridge in "${BRIDGES[@]}"; do
+        while "$cmd" -D "$1" -i "$bridge" -j "$2" 2>/dev/null; do :; done
+      done
       "$cmd" -F "$2" 2>/dev/null || true
       "$cmd" -X "$2" 2>/dev/null || true
     done
@@ -44,9 +47,11 @@ apply() {
   ipt -N "$FWD"
   # Replies, so the LAN can still open Plex and friends.
   ipt -A "$FWD" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
-  # Public containers to each other.
-  ipt -A "$FWD" -o "$BRIDGE" -j RETURN
-  local net
+  # Containers on the same network to each other.
+  local bridge net
+  for bridge in "${BRIDGES[@]}"; do
+    ipt -A "$FWD" -i "$bridge" -o "$bridge" -j RETURN
+  done
   for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16; do
     ipt -A "$FWD" -d "$net" -j REJECT
   done
@@ -57,13 +62,15 @@ apply() {
   ipt -A "$IN" -p tcp -m multiport --dports 80,443,32400 -j RETURN
   ipt -A "$IN" -j REJECT
 
-  # The network has no IPv6, but the host's link-local address answers on it.
+  # The networks have no IPv6, but the host's link-local address answers there.
   ip6t -N "$IN"
   ip6t -A "$IN" -j REJECT
-  ip6t -I INPUT 1 -i "$BRIDGE" -j "$IN"
 
-  ipt -I DOCKER-USER 1 -i "$BRIDGE" -j "$FWD"
-  ipt -I INPUT 1 -i "$BRIDGE" -j "$IN"
+  for bridge in "${BRIDGES[@]}"; do
+    ip6t -I INPUT 1 -i "$bridge" -j "$IN"
+    ipt -I DOCKER-USER 1 -i "$bridge" -j "$FWD"
+    ipt -I INPUT 1 -i "$bridge" -j "$IN"
+  done
 }
 
 status() {
@@ -89,8 +96,10 @@ case "${1:-}" in
   try)
     minutes="${2:-10}"
     [[ "$minutes" =~ ^[1-9][0-9]*$ ]] || die "minutes must be a whole number"
-    ip link show "$BRIDGE" >/dev/null 2>&1 \
-      || die "no $BRIDGE bridge; deploy the compose change that names it first"
+    for bridge in "${BRIDGES[@]}"; do
+      ip link show "$bridge" >/dev/null 2>&1 \
+        || die "no $bridge bridge; deploy the compose change that names it first"
+    done
     echo "== rules before"
     iptables-save
     [[ "${BASH_SOURCE[0]}" -ef "$SELF" ]] || install -m 755 "${BASH_SOURCE[0]}" "$SELF"

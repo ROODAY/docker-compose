@@ -251,10 +251,10 @@ services:
     image: ghcr.io/ersatztv/legacy:v26.17.0
     container_name: ersatztv
     restart: unless-stopped
-    # private: traefik-ts serves the UI on the tailnet only (it has no login).
+    # tailnet-ui: traefik-ts serves the UI on the tailnet only (it has no login).
     # public: Plex reaches the tuner as http://ersatztv:8409 on its network.
     networks:
-      - private
+      - tailnet-ui
       - public
     environment:
       - TZ=America/New_York
@@ -284,7 +284,7 @@ services:
       start_period: 120s
     labels:
       - traefik.enable=true
-      - traefik.docker.network=private
+      - traefik.docker.network=tailnet-ui
       - traefik.http.routers.ersatztv.rule=Host(`ersatztv.engager.ts.rooday.com`)
       - traefik.http.routers.ersatztv.service=ersatztv
       - traefik.http.services.ersatztv.loadbalancer.server.port=8409
@@ -341,11 +341,11 @@ services:
   tautulli:
     image: lscr.io/linuxserver/tautulli:v2.19.2-ls257
     container_name: tautulli
-    # public: reaches Plex by container name. private: traefik-ts serves the UI
-    # on the tailnet only.
+    # public: reaches Plex by container name. tailnet-ui: traefik-ts serves the
+    # UI on the tailnet only.
     networks:
       - public
-      - private
+      - tailnet-ui
     environment:
       - PUID=1000
       - PGID=1000
@@ -360,7 +360,7 @@ services:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8181/status"]
     labels:
       - traefik.enable=true
-      - traefik.docker.network=private
+      - traefik.docker.network=tailnet-ui
       - traefik.http.routers.tautulli.rule=Host(`tautulli.engager.ts.rooday.com`)
       - traefik.http.services.tautulli.loadbalancer.server.port=8181
       - traefik.http.routers.tautulli.entrypoints=websecure
