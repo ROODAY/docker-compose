@@ -294,11 +294,11 @@ services:
       - traefik.http.routers.actual.tls.certresolver=cloudflare
       - autoheal=true
   laelaps:
-    # A test build of laelaps-finance/laelaps-v2 branch test/actual-budget-image
-    # (PR 2, Actual Budget sync, plus the Docker setup), tagged by commit. So
-    # bump this by hand; Renovate ignores it. Back up the data folder first: the
-    # app migrates its database on start, and an older build can't open it then.
-    image: ghcr.io/laelaps-finance/laelaps-v2:050cc8976fd2f57a0f2810759e760dbcd533cb95
+    # :latest is built from master on every merge; the digest picks the build
+    # (this one is commit 66bb975). Bump it by hand; Renovate ignores it. Back up
+    # the data folder first: the app migrates its database on start, and an older
+    # build can't open it then.
+    image: ghcr.io/laelaps-finance/laelaps-v2:latest@sha256:67ac4d577502876cef3956733a827457e69b00460b291ea314bd6e4ecea3df90
     # The package is private. `missing` lets a deploy use an image already
     # pulled by a user who is logged in to ghcr.io, instead of failing the pull.
     pull_policy: missing
@@ -310,6 +310,9 @@ services:
       - SECRET_KEY=${LAELAPS_SECRET_KEY}
       # Encrypts the stored Actual passwords; they can't be read without it.
       - CREDENTIALS_KEY=${LAELAPS_CREDENTIALS_KEY}
+      # The only Actual servers users may connect to. A sync runs SQL the server
+      # sends, so list only trusted ones.
+      - ACTUAL_SERVER_URLS=http://actual:5006
       # The `private` network, which traefik-ts's requests come from: trust its
       # X-Forwarded-For, which the sign-in limits key on.
       - FORWARDED_ALLOW_IPS=172.18.0.0/16
