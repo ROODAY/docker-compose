@@ -44,7 +44,6 @@ Exceptions, which arrive as PRs instead:
 - Apps whose minors run one-way database migrations (immich, forgejo, ghost,
   mysql, actual, tandoor, grampsweb): patch automerges, minor is a PR.
 - traefik and tailscale (ingress) never automerge.
-- Velvet never automerges: back up its data before merging.
 - immich never automerges while `intimidator/immich/ort.py` patches its
   machine-learning image.
 - Major versions are always PRs, and Renovate is disabled outright for

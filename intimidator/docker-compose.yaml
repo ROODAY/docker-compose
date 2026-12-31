@@ -6,4 +6,3 @@ include:
   - gramps.yaml
   - forgejo.yaml
   - fluxer.yaml
-  - prio.yaml
