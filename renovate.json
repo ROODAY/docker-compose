@@ -155,7 +155,7 @@
       "allowedVersions": "/^5[.]2[.][0-9]+$/"
     },
     {
-      "description": "Laelaps runs a build tagged by commit, from a private registry package; bump it by hand.",
+      "description": "Laelaps comes from a private registry package and migrates its database on start; bump its digest by hand.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/laelaps-finance/laelaps-v2"],
       "enabled": false
