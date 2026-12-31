@@ -37,7 +37,7 @@ services:
       - traefik.enable=false
       - autoheal=true
   kometa:
-    image: kometateam/kometa:v2.5.5
+    image: kometateam/kometa:v3.0.0
     container_name: kometa
     networks:
       - public
