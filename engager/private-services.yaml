@@ -341,7 +341,7 @@ services:
       - traefik.http.routers.legitifiarr.tls.certresolver=cloudflare
       - autoheal=true
   tautulli:
-    image: lscr.io/linuxserver/tautulli:v2.19.2-ls257
+    image: lscr.io/linuxserver/tautulli:v2.19.2-ls258
     container_name: tautulli
     # public: reaches Plex by container name. tailnet-ui: traefik-ts serves the
     # UI on the tailnet only.
